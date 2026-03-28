@@ -1,0 +1,142 @@
+{% extends 'base_emr.html' %}
+{% block title %}Daftar Care Plan{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h5 class="fw-bold text-primary mb-0">Riwayat Care Plan</h5>
+        <small class="text-muted">Daftar asuhan keperawatan yang telah ditegakkan</small>
+    </div>
+    <a href="{{ url_for('careplan.form_new', visit_no=pasien.visit_no, tipe=request.args.get('tipe')) }}" class="btn btn-primary shadow-sm">
+        <i class="bi bi-plus-lg me-2"></i>Buat Diagnosa Baru
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-top mb-0">
+                <thead class="bg-light text-secondary small text-uppercase">
+                    <tr>
+                        <th class="ps-4" width="10%">Tanggal</th>
+                        <th width="25%">Diagnosa (SDKI)</th>
+                        <th width="25%">Luaran (SLKI)</th>
+                        <th width="25%">Intervensi (SIKI)</th>
+                        <th class="text-end pe-4" width="15%">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in ncp_list %}
+                    <tr>
+                        <td class="ps-4">
+                            <div class="fw-bold text-dark small">{{ item.tgl_input.strftime('%d/%m/%y') }}</div>
+                            <div class="text-muted small mb-2">{{ item.tgl_input.strftime('%H:%M') }}</div>
+                            
+                            {% if item.status == 'Open' %}
+                                <span class="badge bg-success bg-opacity-10 text-success border border-success rounded-pill px-2">Open</span>
+                            {% else %}
+                                <span class="badge bg-secondary rounded-pill px-2">{{ item.status }}</span>
+                            {% endif %}
+                            
+                            <div class="mt-2 small text-muted fst-italic" style="font-size: 0.7rem;">
+                                Oleh: {{ item.user_create }}
+                            </div>
+                        </td>
+
+                        <td>
+                            <div class="mb-2">
+                                <span class="badge bg-danger mb-1">{{ item.kd_sdki }}</span>
+                                <div class="fw-bold text-danger">{{ item.nama_diagnosa }}</div>
+                            </div>
+                            
+                            <div class="p-2 bg-light rounded border border-danger border-opacity-25" style="font-size: 0.8rem;">
+                                <div class="fw-bold text-secondary mb-1" style="font-size: 0.7rem;">DATA PENUNJANG:</div>
+                                <ul class="list-unstyled mb-0">
+                                    {% for g in item.gejala_details %}
+                                        <li class="d-flex align-items-start mb-1">
+                                            <i class="bi bi-dot text-danger mt-1"></i>
+                                            <span class="text-muted">{{ g.isi_gejala }}</span>
+                                        </li>
+                                    {% else %}
+                                        <li class="text-muted fst-italic">- Tidak ada data -</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </td>
+
+                        <td>
+                            <div class="d-flex flex-column gap-2">
+                                {% for l in item.slki_details %}
+                                <div class="border-start border-3 border-success ps-2">
+                                    <div class="d-flex align-items-center gap-1">
+                                        <span class="badge bg-success bg-opacity-10 text-success" style="font-size: 0.65rem;">{{ l.kd_slki }}</span>
+                                        <span class="fw-bold small text-dark">{{ l.nama_luaran }}</span>
+                                    </div>
+                                    <div class="text-muted small fst-italic" style="font-size: 0.75rem;">
+                                        Target: {{ l.ekspektasi }} ({{ l.waktu_target }} Jam)
+                                    </div>
+                                </div>
+                                {% else %}
+                                    <span class="text-muted small">- Belum ada luaran -</span>
+                                {% endfor %}
+                            </div>
+                        </td>
+
+                        <td>
+                            <div class="d-flex flex-column gap-2">
+                                {% for i in item.siki_details %}
+                                <div class="bg-primary bg-opacity-10 p-2 rounded">
+                                    <div class="d-flex align-items-center gap-1 mb-1">
+                                        <span class="badge bg-primary" style="font-size: 0.65rem;">{{ i.kd_siki }}</span>
+                                        <span class="fw-bold small text-primary">{{ i.nama_intervensi }}</span>
+                                    </div>
+                                    <div class="small text-secondary ps-1" style="font-size: 0.75rem; line-height: 1.2;">
+                                        <i class="bi bi-arrow-return-right me-1"></i>
+                                        Lihat detail di implementasi...
+                                    </div>
+                                </div>
+                                {% else %}
+                                    <span class="text-muted small">- Belum ada intervensi -</span>
+                                {% endfor %}
+                            </div>
+                        </td>
+
+                        <td class="text-end pe-4">
+                            <div class="d-flex flex-column gap-2 align-items-end">
+                                <a href="{{ url_for('careplan.form_implementasi', ncp_id=item.id, tipe=request.args.get('tipe')) }}" 
+                                   class="btn btn-sm btn-primary shadow-sm w-100" 
+                                   title="Lakukan Implementasi">
+                                    <i class="bi bi-play-fill me-1"></i> Implementasi
+                                </a>
+
+                                {% if item.status == 'Open' %}
+                                <a href="{{ url_for('careplan.form_edit', visit_no=pasien.visit_no, ncp_id=item.id, tipe=request.args.get('tipe')) }}" 
+                                   class="btn btn-sm btn-outline-warning border-0 w-100 text-end text-dark" 
+                                   title="Edit Care Plan">
+                                    <i class="bi bi-pencil-square me-1"></i> Edit
+                                </a>
+                                {% endif %}
+                                <a href="{{ url_for('careplan.delete', id=item.id, visit_no=pasien.visit_no, tipe=request.args.get('tipe')) }}" 
+                                   class="btn btn-sm btn-outline-danger border-0 w-100 text-end" 
+                                   onclick="return confirm('Hapus Care Plan ini? Semua data implementasi terkait juga akan terhapus.')"
+                                   title="Hapus Care Plan">
+                                    <i class="bi bi-trash me-1"></i> Hapus
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center py-5 text-muted">
+                            <i class="bi bi-journal-x fs-1 d-block mb-3 opacity-25"></i>
+                            <p class="mb-0">Belum ada Care Plan untuk kunjungan ini.</p>
+                            <small>Klik "Buat Diagnosa Baru" untuk memulai.</small>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

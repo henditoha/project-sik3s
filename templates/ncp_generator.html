@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}AI Vector Generator{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow border-0">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-bold"><i class="bi bi-cpu-fill me-2"></i>Generator Vektor Katalog</h5>
+                    <a href="{{ url_for('ncp.index') }}" class="btn btn-sm btn-light text-primary fw-bold">Kembali</a>
+                </div>
+                <div class="card-body text-center p-5">
+                    
+                    <div class="mb-4">
+                        {% if info.status == 'Siap' %}
+                            <div class="display-1 text-success"><i class="bi bi-check-circle-fill"></i></div>
+                            <h3 class="text-success fw-bold mt-2">AI Vector Ready</h3>
+                        {% else %}
+                            <div class="display-1 text-secondary"><i class="bi bi-hdd-stack"></i></div>
+                            <h3 class="text-secondary fw-bold mt-2">Vektor Belum Dibuat</h3>
+                        {% endif %}
+                    </div>
+
+                    <div class="card bg-light border-0 mb-4 mx-auto" style="max-width: 400px;">
+                        <div class="card-body text-start">
+                            <div class="d-flex justify-content-between mb-2">
+                                <span class="text-muted">Status File:</span>
+                                <span class="fw-bold">{{ info.status }}</span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-2">
+                                <span class="text-muted">Terakhir Update:</span>
+                                <span class="fw-bold">{{ info.last_update }}</span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted">Jumlah Data:</span>
+                                <span class="badge bg-primary rounded-pill">{{ info.count }} Diagnosa</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info small text-start mb-4">
+                        <i class="bi bi-info-circle-fill me-2"></i>
+                        Tombol di bawah ini akan membaca ulang seluruh database (SDKI, SLKI, SIKI, Gejala) dan menyusun ulang kecerdasan buatan (AI) agar mengenali data terbaru.
+                    </div>
+
+                    <form action="{{ url_for('ncp.generator_process') }}" method="POST" onsubmit="return showLoading()">
+                        <button id="btnGen" type="submit" class="btn btn-primary btn-lg fw-bold w-100 shadow-sm">
+                            <i class="bi bi-arrow-repeat me-2"></i> UPDATE / GENERATE VEKTOR
+                        </button>
+                    </form>
+
+                    <div id="loadingArea" class="d-none mt-3">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <p class="text-muted mt-2">Sedang memproses... Mohon tunggu...</p>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function showLoading() {
+        document.getElementById('btnGen').classList.add('d-none');
+        document.getElementById('loadingArea').classList.remove('d-none');
+        return true;
+    }
+</script>
+{% endblock %}

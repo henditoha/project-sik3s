@@ -1,0 +1,872 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Operasi 24 Jam{% endblock %}
+
+{% block content %}
+<style>
+    /* --- CONFIG CSS --- */
+    :root {
+        --ot-sidebar-width: 70px; 
+        --slot-height: 40px; 
+        --col-min-width: 200px;
+        --line-color: #d1d5db;
+        --hour-color: #94a3b8; 
+    }
+
+    .scheduler-wrapper {
+        background: #fff;
+        border-radius: 12px;
+        border: 1px solid #cbd5e1;
+        height: 75vh; 
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        user-select: none;
+        position: relative;
+    }
+
+    /* HEADER */
+    .scheduler-header {
+        display: flex;
+        padding-left: var(--ot-sidebar-width); 
+        background: #f8fafc;
+        border-bottom: 1px solid #cbd5e1;
+        overflow-y: scroll; 
+    }
+    .room-header-item {
+        flex: 1;
+        min-width: var(--col-min-width);
+        text-align: center;
+        padding: 12px 10px;
+        font-weight: 700;
+        border-right: 1px solid #e2e8f0;
+        background: #fff;
+        color: #0f172a;
+    }
+
+    /* BODY */
+    .scheduler-body {
+        display: flex;
+        flex: 1;
+        overflow-y: auto; 
+        position: relative;
+    }
+
+    /* WAKTU */
+    .time-sidebar {
+        width: var(--ot-sidebar-width);
+        flex-shrink: 0;
+        background: #fff;
+        border-right: 1px solid #cbd5e1;
+        position: sticky;
+        left: 0;
+        z-index: 20;
+        height: max-content; 
+    }
+    .time-label {
+        height: var(--slot-height);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        color: #64748b;
+        border-bottom: 1px solid var(--line-color);
+        box-sizing: border-box;
+    }
+    .time-label:nth-child(4n) { 
+        border-bottom: 1px solid var(--hour-color);
+        font-weight: 700;
+        color: #334155;
+        background-color: #f1f5f9;
+    }
+
+    /* GRID RUANGAN */
+    .rooms-grid {
+        display: flex;
+        flex: 1;
+        position: relative;
+    }
+    
+    .room-col {
+        flex: 1;
+        min-width: var(--col-min-width);
+        border-right: 1px solid #f1f5f9;
+        position: relative;
+        min-height: calc(24 * 4 * var(--slot-height)); 
+        background-image: linear-gradient(
+            to bottom, 
+            transparent calc(var(--slot-height) - 1px), 
+            var(--line-color) 1px
+        );
+        background-size: 100% var(--slot-height); 
+    }
+    .room-col.drag-over { background-color: #ecfdf5; }
+
+    /* EVENT CHIP */
+    .event-chip {
+        position: absolute;
+        left: 4px; right: 4px;
+        border-radius: 4px;
+        padding: 2px 6px;
+        font-size: 0.75rem;
+        background: #e0f2fe; 
+        border-left: 4px solid #0284c7; 
+        color: #0c4a6e;
+        z-index: 10;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        overflow: visible;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        transition: transform 0.1s, box-shadow 0.2s;
+        cursor: pointer; /* Ubah jadi pointer agar user tahu bisa diklik */
+    }
+    
+    .event-chip:hover {
+        z-index: 50;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    
+    .event-chip.resizing {
+        cursor: ns-resize !important;
+        z-index: 100 !important;
+        transition: none !important;
+    }
+
+    /* --- TOMBOL AKSI DI GRID (HOVER) --- */
+    .chip-actions {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        display: flex;
+        gap: 4px;
+        z-index: 60; 
+        display: none; 
+    }
+    .event-chip:hover .chip-actions { display: flex; }
+
+    .chip-btn {
+        width: 24px; height: 24px;
+        border-radius: 50%; border: none;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 12px; cursor: pointer;
+        transition: all 0.2s;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    .chip-btn:hover { transform: scale(1.15); box-shadow: 0 4px 8px rgba(0,0,0,0.3); }
+
+    /* DISABLED STATE */
+    .chip-btn:disabled {
+        background-color: #94a3b8 !important;
+        color: #e2e8f0 !important;
+        cursor: not-allowed !important;
+        box-shadow: none !important;
+        transform: none !important;
+        opacity: 0.6;
+    }
+
+    .btn-action-start { background: #facc15; color: #422006; }
+    .btn-action-emr { background: #0ea5e9; color: #fff; }
+
+    /* --- WARNA STATUS --- */
+    .event-chip.status-inprogress { background: #fef9c3 !important; border-left: 4px solid #eab308 !important; color: #854d0e !important; }
+    .event-chip.status-selesai { background: #dcfce7 !important; border-left: 4px solid #22c55e !important; color: #14532d !important; }
+    .event-chip.status-batal { background: #fee2e2 !important; border-left: 4px solid #ef4444 !important; color: #7f1d1d !important; text-decoration: line-through; }
+    
+    .event-chip.dragging { opacity: 0.5; cursor: grabbing; pointer-events: none !important; z-index: 100; }
+
+    /* AREA RESIZE HANDLE */
+    .resize-handle {
+        position: absolute; 
+        bottom: 0; 
+        left: 0; 
+        width: 100%; 
+        height: 12px; 
+        cursor: ns-resize; 
+        background: transparent;
+        z-index: 200; 
+        pointer-events: auto; 
+    }
+    .resize-handle:hover { 
+        background: rgba(0,0,0,0.1); 
+        border-bottom: 3px solid rgba(0,0,0,0.2); 
+    }
+
+    /* FIX Z-INDEX MODAL (PENTING AGAR TIDAK TERTUTUP NAVBAR) */
+    .modal { z-index: 1055 !important; }
+    .modal-backdrop { z-index: 1050 !important; }
+
+    /* Search Result */
+    #searchResultBox {
+        position: absolute; width: 100%; max-height: 200px;
+        overflow-y: auto; z-index: 1060; background: white; border: 1px solid #e2e8f0; display: none;
+    }
+    .search-row { padding: 8px; cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+    .search-row:hover { background: #f8fafc; }
+</style>
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-center mb-3 gap-3">
+    <div class="d-flex align-items-center gap-2">
+        <h4 class="fw-bold text-primary mb-0"><i class="bi bi-clock-history"></i> Jadwal 24 Jam</h4>
+    </div>
+
+    <div class="d-flex align-items-center gap-3">
+        <div class="btn-group btn-group-sm shadow-sm">
+            <button type="button" class="btn btn-outline-secondary active" onclick="setZoom(40, this)">Normal</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setZoom(20, this)">Padat</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setZoom(12, this)">Full</button>
+        </div>
+
+        <form class="d-flex align-items-center gap-2 flex-nowrap" method="GET" action="{{ url_for('dashboard') }}">
+            <button type="button" class="btn btn-light border btn-sm" onclick="changeDate(-1)"><i class="bi bi-chevron-left"></i></button>
+            <input type="date" class="form-control form-control-sm" name="date" id="selectedDate" value="{{ current_date }}" style="width: 130px;" onchange="this.form.submit()">
+            <button type="button" class="btn btn-light border btn-sm" onclick="changeDate(1)"><i class="bi bi-chevron-right"></i></button>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-sm text-nowrap">Hari Ini</a>
+        </form>
+    </div>
+</div>
+
+<div class="scheduler-wrapper">
+    <div class="scheduler-header">
+        {% for i in range(1, 6) %}
+        <div class="room-header-item">OK-0{{ i }}</div>
+        {% endfor %}
+    </div>
+
+    <div class="scheduler-body" id="schedulerBody">
+        <div class="time-sidebar">
+            {% for hour in range(0, 24) %}
+                {% for min in [0, 15, 30, 45] %}
+                <div class="time-label">{{ "%02d:%02d"|format(hour, min) if min == 0 else '' }}</div>
+                {% endfor %}
+            {% endfor %}
+        </div>
+
+        <div class="rooms-grid" id="roomsGrid">
+            {% for i in range(1, 6) %}
+            <div class="room-col" data-room="OK-0{{ i }}" id="col-OK-0{{ i }}"></div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalJadwal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white py-2">
+                <h6 class="modal-title" id="modalTitle">Booking Operasi</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formBooking">
+                    <input type="hidden" id="eventId">
+                    <input type="hidden" id="selectedPrn">
+
+                    <div class="mb-3 position-relative">
+                        <label class="form-label small fw-bold">1. Pasien</label>
+                        <div id="searchContainer">
+                            <input type="text" class="form-control" id="searchPasien" placeholder="Ketik No. RM / Nama..." autocomplete="off">
+                            <div id="searchResultBox"></div>
+                        </div>
+                        <div id="patientInfo" class="alert alert-success d-flex justify-content-between align-items-center p-2 mt-1" style="display:none;">
+                            <div><strong id="lblNama"></strong> <br> <small id="lblPrn"></small></div>
+                            <button type="button" class="btn-close small" onclick="resetPasien()"></button>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">2. Tanggal</label>
+                            <input type="date" class="form-control" id="inputDate" value="{{ current_date }}">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">3. Ruangan</label>
+                            <select class="form-select" id="inputRoom">
+                                {% for i in range(1, 6) %}
+                                <option value="OK-0{{i}}">OK-0{{i}}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">4. Jam Mulai</label>
+                            <input type="time" class="form-control" id="jamMulai">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">5. Durasi (Menit)</label>
+                            <input type="number" class="form-control" id="durasi" value="60" step="15" min="15">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">6. Tindakan</label>
+                        <textarea class="form-control" id="tindakan" rows="2"></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">7. Operator</label>
+                        <input type="text" class="form-control" id="operator">
+                    </div>
+                </form>
+            </div>
+            
+            <div class="modal-footer justify-content-between py-2">
+                <button type="button" class="btn btn-danger btn-sm" id="btnDelete" onclick="hapusJadwal()" style="display:none;">Hapus</button>
+                <div class="ms-auto">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="simpanData()">Simpan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalStartSurgery" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-warning py-2 text-dark">
+                <h6 class="modal-title fw-bold"><i class="bi bi-play-circle-fill me-2"></i>Mulai Operasi</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            
+            <div class="modal-body text-center py-4">
+                <div class="mb-3">
+                    <i class="bi bi-hospital text-warning" style="font-size: 3rem;"></i>
+                </div>
+                
+                <h6 class="fw-bold mb-1" id="startPasienName">Nama Pasien</h6>
+                <small class="text-muted d-block mb-3" id="startTindakan">Tindakan</small>
+
+                <input type="hidden" id="startScheduleId">
+                <input type="hidden" id="startPrn">
+
+                <div class="text-start px-3">
+                    <label class="form-label small fw-bold text-secondary">Pilih Kunjungan Aktif (Wajib)</label>
+                    
+                    <div id="loadingVisit" class="text-center py-2 text-muted small" style="display:none;">
+                        <span class="spinner-border spinner-border-sm me-1"></span> Mencari data kunjungan...
+                    </div>
+
+                    <select class="form-select mb-2" id="selectVisit" onchange="checkStartButton()">
+                        <option value="">-- Pilih Nomor Registrasi --</option>
+                    </select>
+
+                    <div id="alertNoVisit" class="alert alert-danger d-flex align-items-center p-2 small mt-2" style="display:none;">
+                        <i class="bi bi-exclamation-triangle-fill me-2 flex-shrink-0"></i>
+                        <div>
+                            <strong>Pasien Belum Registrasi!</strong><br>
+                            Tidak ditemukan kunjungan aktif (IGD/Ranap).
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer justify-content-center border-0 pb-3">
+                <button type="button" class="btn btn-light btn-sm px-4" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-warning btn-sm px-4 fw-bold" id="btnConfirmStart" onclick="confirmStartSurgery()" disabled>
+                    YA, MULAI
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // --- GLOBAL VARIABLES ---
+    let SLOT_HEIGHT = 40; 
+    let modalBooking;
+    let modalStart; 
+
+    // --- DATA DARI JINJA (SAFE MODE) ---
+    // Pastikan 'j.visit' dipanggil dengan aman agar tidak error jika relasi belum ada
+    const rawEvents = [
+        {% for j in jadwal %}
+        {
+            "id": {{ j.id }},
+            "prn": "{{ j.prn }}",
+            "pasien": "{{ j.nama_pasien }}",
+            "operator": "{{ j.operator }}",
+            "tindakan": "{{ j.tindakan | replace('\n', ' ') | replace('"', '\\"') }}",
+            "room": "{{ j.no_kamar_ot or 'OK-01' }}",
+            "start": "{{ j.jam_mulai.strftime('%H:%M') if j.jam_mulai else '00:00' }}",
+            "end": "{{ j.jam_selesai_op.strftime('%H:%M') if j.jam_selesai_op else '01:00' }}",
+            "status": "{{ j.status or 'Booked' }}",
+            
+            // [FIX] Tambahkan tanda kutip agar aman dari data string
+            "id_visit": "{{ j.id_visit if j.id_visit else '' }}", 
+            
+            // [FIX] Ambil nomor visit hanya jika relasi ada
+            "visit_no": "{{ j.visit.visit_no if j.visit is defined and j.visit else '' }}" 
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    ];
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // Init Modals dengan Option 'focus: true' agar bisa diketik/klik
+        modalBooking = new bootstrap.Modal(document.getElementById('modalJadwal'), { focus: true });
+        modalStart = new bootstrap.Modal(document.getElementById('modalStartSurgery'), { focus: true });
+
+        setZoom(40, document.querySelector('.btn-group .btn.active')); 
+        setupGridInteractions();
+        setupSearchPasien();
+
+        // Restore Scroll
+        setTimeout(() => {
+            const sb = document.getElementById('schedulerBody');
+            if(sb) {
+                const lastScroll = localStorage.getItem('last_scheduler_scroll');
+                if (lastScroll) sb.scrollTop = parseInt(lastScroll);
+                else sb.scrollTop = (7 * 4 * SLOT_HEIGHT); 
+            }
+        }, 100);
+    });
+
+    function reloadWithScroll() {
+        const sb = document.getElementById('schedulerBody');
+        if(sb) localStorage.setItem('last_scheduler_scroll', sb.scrollTop);
+        location.reload();
+    }
+
+    function setZoom(h, btn) {
+        SLOT_HEIGHT = h;
+        document.documentElement.style.setProperty('--slot-height', h + 'px');
+        document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
+        if(btn) btn.classList.add('active');
+        renderEvents();
+    }
+
+    // --- RENDER EVENTS ---
+    function renderEvents() {
+        document.querySelectorAll('.event-chip').forEach(el => el.remove());
+
+        rawEvents.forEach(ev => {
+            const col = document.getElementById(`col-${ev.room}`);
+            if(!col) return;
+
+            const [hS, mS] = ev.start.split(':').map(Number);
+            const [hE, mE] = ev.end.split(':').map(Number);
+            const startMins = (hS * 60 + mS);
+            const endMins = (hE * 60 + mE);
+            let duration = endMins - startMins;
+            if (duration <= 0) duration = 60; 
+
+            const div = document.createElement('div');
+            
+            let colorClass = '';
+            if(ev.status === 'In Progress') colorClass = 'status-inprogress';
+            else if(ev.status === 'Selesai') colorClass = 'status-selesai';
+            else if(ev.status === 'Batal') colorClass = 'status-batal';
+            
+            div.className = `event-chip ${colorClass}`;
+            div.style.top = (startMins / 15 * SLOT_HEIGHT) + 'px';
+            div.style.height = (duration / 15 * SLOT_HEIGHT) + 'px';
+            div.draggable = true; 
+            div.dataset.id = ev.id;
+            
+            // TOMBOL AKSI
+            const actionsDiv = document.createElement('div');
+            actionsDiv.className = 'chip-actions';
+
+            // 1. TOMBOL START
+            if(ev.status !== 'Selesai' && ev.status !== 'Batal') {
+                const btnStart = document.createElement('button');
+                btnStart.className = 'chip-btn btn-action-start';
+                btnStart.innerHTML = '<i class="bi bi-play-fill"></i>';
+                btnStart.title = "Mulai Operasi";
+                
+                // [PENTING] Gunakan stopPropagation
+                btnStart.onclick = (e) => { 
+                    e.preventDefault();
+                    e.stopPropagation(); 
+                    console.log("Klik Start untuk ID:", ev.id);
+                    openStartModal(ev); 
+                };
+                actionsDiv.appendChild(btnStart);
+            }
+
+            // 2. TOMBOL EMR
+            const btnEmr = document.createElement('button');
+            btnEmr.className = 'chip-btn btn-action-emr';
+            btnEmr.innerHTML = '<i class="bi bi-file-earmark-medical-fill"></i>';
+            
+            // Cek apakah id_visit kosong/0
+            if (!ev.id_visit || ev.id_visit == "0" || ev.id_visit == "") {
+                btnEmr.disabled = true;
+                btnEmr.title = "Belum Link ke Visit (Klik Start Dulu)";
+            } else {
+                btnEmr.disabled = false;
+                btnEmr.title = "Buka EMR";
+                btnEmr.onclick = (e) => { 
+                    e.preventDefault();
+                    e.stopPropagation(); 
+                    const url = `/emr/dashboard/${ev.visit_no}?no_rm=${ev.prn}&tipe=OT`;
+                    window.open(url, '_self'); 
+                };
+            }
+            
+            actionsDiv.appendChild(btnEmr);
+            div.appendChild(actionsDiv);
+
+            // KONTEN TEXT
+            const contentDiv = document.createElement('div');
+            contentDiv.style.pointerEvents = 'none'; 
+            contentDiv.style.height = "100%";
+            contentDiv.style.overflow = "hidden";
+            contentDiv.innerHTML = `
+                <div class="fw-bold text-truncate pe-4">${ev.start} ${ev.pasien}</div>
+                ${SLOT_HEIGHT >= 40 ? `<div class="small text-truncate text-muted">${ev.tindakan}</div>` : ''}
+            `;
+            div.appendChild(contentDiv);
+
+            // RESIZE HANDLE
+            const handleDiv = document.createElement('div');
+            handleDiv.className = 'resize-handle';
+            div.appendChild(handleDiv);
+
+            // EVENT KLIK GRID UTAMA (EDIT)
+            div.addEventListener('click', (e) => { 
+                // Cegah klik tombol/resize mentrigger edit modal
+                if(div.classList.contains('resizing') || e.target.closest('.chip-btn')) return;
+                
+                // Hide tooltip jika ada
+                const tt = bootstrap.Tooltip.getInstance(div);
+                if(tt) tt.hide();
+                
+                openEditModal(ev); 
+            });
+            
+            div.setAttribute('data-bs-toggle', 'tooltip');
+            div.setAttribute('title', `${ev.pasien} (${ev.tindakan})`);
+
+            setupDragAndResize(div, ev);
+            col.appendChild(div);
+        });
+
+        // Init Bootstrap Tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+    }
+
+    // --- MODAL & API LOGIC ---
+    function openStartModal(evData) {
+        document.getElementById('startPasienName').innerText = evData.pasien;
+        document.getElementById('startTindakan').innerText = evData.tindakan || "-";
+        document.getElementById('startScheduleId').value = evData.id;
+        document.getElementById('startPrn').value = evData.prn;
+
+        const select = document.getElementById('selectVisit');
+        const btn = document.getElementById('btnConfirmStart');
+        const loading = document.getElementById('loadingVisit');
+        const alertBox = document.getElementById('alertNoVisit');
+
+        // Reset
+        select.innerHTML = '<option value="">-- Pilih Kunjungan --</option>';
+        select.disabled = true;
+        btn.disabled = true; 
+        alertBox.style.display = 'none';
+        loading.style.display = 'block';
+
+        modalStart.show();
+
+        // Cari Visit
+        fetch(`/api/get_active_visits?no_rm=${evData.prn}`)
+            .then(res => res.json())
+            .then(data => {
+                loading.style.display = 'none';
+                
+                if (data.length === 0) {
+                    alertBox.style.display = 'flex'; 
+                    select.style.display = 'none';
+                } else {
+                    select.style.display = 'block';
+                    select.disabled = false;
+                    
+                    data.forEach(v => {
+                        const opt = document.createElement('option');
+                        opt.value = v.id_visit; // Integer ID
+                        opt.text = `[${v.tgl}] ${v.unit} - ${v.status} (${v.visit_no})`;
+                        select.appendChild(opt);
+                    });
+
+                    // Auto select jika cuma 1
+                    if (data.length === 1) {
+                        select.value = data[0].id_visit;
+                        checkStartButton();
+                    }
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                loading.style.display = 'none';
+                alert("Gagal koneksi ke server.");
+            });
+    }
+
+    function checkStartButton() {
+        const val = document.getElementById('selectVisit').value;
+        document.getElementById('btnConfirmStart').disabled = (val === "");
+    }
+
+    function confirmStartSurgery() {
+        const scheduleId = document.getElementById('startScheduleId').value;
+        const idVisit = document.getElementById('selectVisit').value; 
+
+        if(!idVisit) return;
+
+        const btn = document.getElementById('btnConfirmStart');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Loading...';
+
+        fetch("{{ url_for('jadwal_ot.start_surgery') }}", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": "{{ csrf_token() if csrf_token else '' }}"
+            },
+            body: JSON.stringify({
+                schedule_id: scheduleId,
+                id_visit: idVisit 
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                modalStart.hide();
+                reloadWithScroll(); 
+            } else {
+                alert("Gagal: " + data.msg);
+                btn.disabled = false;
+                btn.innerHTML = 'YA, MULAI';
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            alert("Error Sistem.");
+            btn.disabled = false;
+            btn.innerHTML = 'YA, MULAI';
+        });
+    }
+
+    // --- SETUP DRAG & RESIZE ---
+    function setupDragAndResize(el, evData) {
+        el.addEventListener('dragstart', (e) => {
+            if (el.getAttribute('draggable') === 'false') {
+                e.preventDefault(); return false;
+            }
+            e.dataTransfer.setData('text/plain', evData.id);
+            e.dataTransfer.effectAllowed = "move";
+            const tt = bootstrap.Tooltip.getInstance(el);
+            if(tt) tt.hide();
+            setTimeout(() => el.classList.add('dragging'), 0);
+        });
+
+        el.addEventListener('dragend', () => el.classList.remove('dragging'));
+
+        const handle = el.querySelector('.resize-handle');
+        if(handle) {
+            handle.addEventListener('mousedown', (e) => {
+                e.stopPropagation(); e.preventDefault(); 
+                el.setAttribute('draggable', 'false');
+                el.classList.add('resizing');
+
+                const startY = e.clientY;
+                const startHeight = el.getBoundingClientRect().height;
+                
+                function onMouseMove(mv) {
+                    const deltaY = mv.clientY - startY;
+                    const newH = startHeight + deltaY;
+                    const minHeight = (15 / 15 * SLOT_HEIGHT); 
+                    if(newH >= minHeight) el.style.height = newH + 'px';
+                }
+                
+                function onMouseUp() {
+                    document.removeEventListener('mousemove', onMouseMove);
+                    document.removeEventListener('mouseup', onMouseUp);
+                    el.setAttribute('draggable', 'true');
+                    el.classList.remove('resizing');
+
+                    const currentHeight = parseFloat(el.style.height);
+                    const slots = Math.round(currentHeight / SLOT_HEIGHT);
+                    const newDur = Math.max(15, slots * 15); 
+                    updateJadwal(evData.id, { durasi: newDur });
+                }
+                
+                document.addEventListener('mousemove', onMouseMove);
+                document.addEventListener('mouseup', onMouseUp);
+            });
+        }
+    }
+
+    // --- GRID INTERACTIONS ---
+    function setupGridInteractions() {
+        const columns = document.querySelectorAll('.room-col');
+        columns.forEach(col => {
+            col.addEventListener('dragover', (e) => {
+                e.preventDefault(); 
+                e.dataTransfer.dropEffect = "move";
+                col.classList.add('drag-over');
+            });
+            col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+            col.addEventListener('drop', (e) => {
+                e.preventDefault();
+                col.classList.remove('drag-over');
+                const id = e.dataTransfer.getData('text/plain');
+                if(!id) return;
+                
+                const rect = col.getBoundingClientRect();
+                const relativeY = e.clientY - rect.top;
+                const slotIdx = Math.floor(relativeY / SLOT_HEIGHT);
+                const totalMins = slotIdx * 15;
+                const hour = Math.floor(totalMins / 60);
+                const min = totalMins % 60;
+                if(hour >= 24) return; 
+                
+                const timeStr = `${hour.toString().padStart(2,'0')}:${min.toString().padStart(2,'0')}`;
+                updateJadwal(id, { jam_mulai: timeStr, room: col.dataset.room });
+            });
+            col.addEventListener('click', (e) => {
+                if(e.target !== col) return; 
+                const rect = col.getBoundingClientRect();
+                const relativeY = e.clientY - rect.top;
+                const slotIdx = Math.floor(relativeY / SLOT_HEIGHT);
+                const totalMins = slotIdx * 15;
+                const hour = Math.floor(totalMins / 60);
+                const min = totalMins % 60;
+                const timeStr = `${hour.toString().padStart(2,'0')}:${min.toString().padStart(2,'0')}`;
+                openCreateModal(col.dataset.room, timeStr);
+            });
+        });
+    }
+
+    function openCreateModal(room, time) {
+        document.getElementById('modalTitle').innerText = "Booking Operasi Baru";
+        document.getElementById('eventId').value = "";
+        document.getElementById('inputRoom').value = room;
+        document.getElementById('jamMulai').value = time;
+        document.getElementById('inputDate').value = "{{ current_date }}";
+        document.getElementById('durasi').value = '60'; 
+        resetForm();
+        document.getElementById('btnDelete').style.display = 'none';
+        modalBooking.show();
+    }
+
+    function openEditModal(ev) {
+        document.getElementById('modalTitle').innerText = "Edit Jadwal";
+        document.getElementById('eventId').value = ev.id;
+        document.getElementById('inputRoom').value = ev.room;
+        document.getElementById('jamMulai').value = ev.start;
+        document.getElementById('inputDate').value = "{{ current_date }}"; 
+        
+        const [h1, m1] = ev.start.split(':').map(Number);
+        const [h2, m2] = ev.end.split(':').map(Number);
+        const dur = (h2*60+m2) - (h1*60+m1);
+        document.getElementById('durasi').value = (dur > 0) ? dur : 60;
+
+        document.getElementById('tindakan').value = ev.tindakan;
+        document.getElementById('operator').value = ev.operator;
+        
+        document.getElementById('selectedPrn').value = ev.prn;
+        document.getElementById('lblNama').innerText = ev.pasien;
+        document.getElementById('lblPrn').innerText = ev.prn;
+        document.getElementById('searchContainer').style.display = 'none';
+        document.getElementById('patientInfo').style.display = 'flex';
+        
+        document.getElementById('btnDelete').style.display = 'block';
+        modalBooking.show();
+    }
+
+    async function simpanData() {
+        const id = document.getElementById('eventId').value;
+        const payload = {
+            prn: document.getElementById('selectedPrn').value,
+            room: document.getElementById('inputRoom').value,
+            jam_mulai: document.getElementById('jamMulai').value,
+            durasi: document.getElementById('durasi').value, 
+            tindakan: document.getElementById('tindakan').value,
+            operator: document.getElementById('operator').value,
+            tgl_operasi: document.getElementById('inputDate').value
+        };
+        if(!payload.prn) { alert("Pilih pasien dulu!"); return; }
+        const url = id ? '/api/update_jadwal' : '/api/simpan_jadwal';
+        if(id) payload.id = id;
+        try {
+            const res = await fetch(url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+            if(res.ok) reloadWithScroll();
+            else alert("Gagal simpan");
+        } catch(e) { console.error(e); }
+    }
+
+    async function updateJadwal(id, changes) {
+        changes.id = id;
+        try {
+            const res = await fetch('/api/update_jadwal', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(changes) });
+            if(res.ok) reloadWithScroll();
+        } catch(e) { console.error(e); }
+    }
+
+    async function hapusJadwal() {
+        const id = document.getElementById('eventId').value;
+        if(confirm("Hapus jadwal ini?")) {
+            await fetch(`/api/hapus_jadwal/${id}`, { method: 'DELETE' });
+            reloadWithScroll();
+        }
+    }
+
+    function setupSearchPasien() {
+        const input = document.getElementById('searchPasien');
+        const box = document.getElementById('searchResultBox');
+        let timer;
+        input.addEventListener('keyup', () => {
+            clearTimeout(timer);
+            if(input.value.length < 3) { box.style.display='none'; return; }
+            timer = setTimeout(async () => {
+                const res = await fetch(`/api/cari_pasien?q=${input.value}`);
+                const data = await res.json();
+                box.innerHTML = '';
+                data.forEach(p => {
+                    const d = document.createElement('div');
+                    d.className = 'search-row';
+                    d.innerHTML = p.display;
+                    d.onclick = () => {
+                        document.getElementById('selectedPrn').value = p.prn;
+                        document.getElementById('lblNama').innerText = p.nama;
+                        document.getElementById('lblPrn').innerText = p.prn;
+                        document.getElementById('searchContainer').style.display = 'none';
+                        document.getElementById('patientInfo').style.display = 'flex';
+                        box.style.display = 'none';
+                    };
+                    box.appendChild(d);
+                });
+                box.style.display = 'block';
+            }, 300);
+        });
+    }
+
+    function resetPasien() {
+        document.getElementById('selectedPrn').value = '';
+        document.getElementById('searchContainer').style.display = 'block';
+        document.getElementById('patientInfo').style.display = 'none';
+        document.getElementById('searchPasien').value = '';
+        document.getElementById('lblNama').innerText = '';
+    }
+    
+    function resetForm() {
+        if(!document.getElementById('eventId').value) resetPasien();
+        document.getElementById('tindakan').value = '';
+        document.getElementById('operator').value = '';
+    }
+    
+    function changeDate(d) {
+        const inp = document.getElementById('selectedDate');
+        const dt = new Date(inp.value);
+        dt.setDate(dt.getDate() + d);
+        inp.value = dt.toISOString().split('T')[0];
+        inp.form.submit();
+    }
+</script>
+{% endblock %}

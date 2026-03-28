@@ -1,0 +1,37 @@
+# Virtual Environment
+venv/
+env/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment Variables (Sangat Rahasia)
+.env
+
+# Database Lokal
+*.db
+*.sqlite3
+
+# Folder & File PyInstaller
+build/
+dist/
+*.spec
+
+# File Sistem macOS
+.DS_Store
+
+# File Backup / Arsip
+*.zip
+*.tar.gz
+*.rar
+
+# Folder Uploads (Agar file klien tidak ikut terupload ke GitHub)
+uploads/
+static/uploads/
+venv/
+__pycache__/
+.DS_Store
+*.db
+.env

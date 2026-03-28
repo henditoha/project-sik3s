@@ -1,0 +1,333 @@
+{% extends 'base.html' %}
+{% block title %}Detail {{ item.kd_sdki }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{{ url_for('ncp.index') }}" class="text-decoration-none text-muted"><i class="bi bi-arrow-left"></i> Kembali ke Katalog</a>
+</div>
+
+<div class="card border-0 shadow-sm border-start border-5 border-danger mb-4">
+    <div class="card-body p-4 d-flex align-items-center">
+        <div class="bg-danger text-white rounded p-3 me-3 text-center shadow-sm" style="min-width: 100px;">
+            <h2 class="m-0 fw-bold">{{ item.kd_sdki }}</h2>
+        </div>
+        <div>
+            <h4 class="fw-bold m-0">{{ item.nama }}</h4>
+            <div class="d-flex gap-2 mt-1">
+                <span class="badge bg-secondary">{{ item.kategori }}</span>
+                <span class="badge bg-light text-dark border">{{ item.subkategori }}</span>
+            </div>
+            <p class="text-muted mt-2 mb-0 fst-italic">{{ item.definisi }}</p>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-header bg-danger text-white fw-bold d-flex justify-content-between align-items-center">
+                <span>GEJALA / RISIKO</span>
+                <button class="btn btn-sm btn-light text-danger" data-bs-toggle="modal" data-bs-target="#modalAddGejala"><i class="bi bi-plus-lg"></i></button>
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for g in item.gejala_childs if (g.is_deleted == 0 or g.is_deleted is none) %}
+                <li class="list-group-item d-flex justify-content-between align-items-start">
+                    <div class="flex-grow-1 small">
+                        <span class="badge {% if g.jenis == 'Faktor Risiko' %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %} mb-1">{{ g.jenis }}</span>
+                        <div class="fw-bold">{{ g.gejala }}</div>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-sm text-primary p-0 me-2 btn-edit-gejala" data-id="{{ g.id }}" data-jenis="{{ g.jenis }}" data-kategori="{{ g.kategori }}" data-gejala="{{ g.gejala }}"><i class="bi bi-pencil-square"></i></button>
+                        <a href="{{ url_for('ncp.delete_item', tipe='GEJALA', kd_sdki=item.kd_sdki, id_or_kode=g.id) }}" class="text-danger ms-2" onclick="return confirm('Hapus?')"><i class="bi bi-trash"></i></a>
+                    </div>
+                </li>
+                {% else %}
+                <li class="list-group-item text-center text-muted small py-4">Belum ada data.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-header bg-success text-white fw-bold d-flex justify-content-between align-items-center">
+                <span>LUARAN (SLKI)</span>
+                <button class="btn btn-sm btn-light text-success" data-bs-toggle="modal" data-bs-target="#modalAddSLKI"><i class="bi bi-plus-lg"></i></button>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for l in item.slki_childs if (l.is_deleted == 0 or l.is_deleted is none) %}
+                <div class="list-group-item d-flex justify-content-between align-items-start">
+                    <div class="flex-grow-1 small">
+                        <span class="badge bg-success mb-1">{{ l.kd_slki }}</span>
+                        <div class="fw-bold">{{ l.nama }}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">Exp: {{ l.ekspektasi }}</div>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-sm text-primary p-0 me-2 btn-edit-slki" data-id="{{ l.id_slki }}" data-kd="{{ l.kd_slki }}" data-nama="{{ l.nama }}" data-ekspektasi="{{ l.ekspektasi }}" data-definisi="{{ l.definisi }}"><i class="bi bi-pencil-square"></i></button>
+                        <a href="{{ url_for('ncp.delete_item', tipe='SLKI', kd_sdki=item.kd_sdki, id_or_kode=l.id_slki) }}" class="text-danger ms-2" onclick="return confirm('Hapus?')"><i class="bi bi-trash"></i></a>
+                    </div>
+                </div>
+                {% else %}
+                <li class="list-group-item text-center text-muted small py-4">Belum ada data.</li>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-header bg-primary text-white fw-bold d-flex justify-content-between align-items-center">
+                <span>INTERVENSI (SIKI)</span>
+                <button class="btn btn-sm btn-light text-primary" data-bs-toggle="modal" data-bs-target="#modalAddSIKI"><i class="bi bi-plus-lg"></i></button>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for i in item.siki_childs if (i.is_deleted == 0 or i.is_deleted is none) %}
+                <div class="list-group-item bg-light border-bottom">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="flex-grow-1 small">
+                            <span class="badge bg-primary mb-1">{{ i.kd_siki }}</span>
+                            <div class="fw-bold text-primary">{{ i.nama }}</div>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn btn-sm btn-outline-dark p-0 me-2 border-0 btn-add-saki" data-kdsiki="{{ i.kd_siki }}" title="Tambah Aktivitas">
+                                <i class="bi bi-plus-circle-fill text-success"></i>
+                            </button>
+                            <button class="btn btn-sm text-primary p-0 me-2 btn-edit-siki" data-kd="{{ i.kd_siki }}" data-nama="{{ i.nama }}" data-definisi="{{ i.definisi }}" data-kategori="{{ i.kategori }}"><i class="bi bi-pencil-square"></i></button>
+                            <a href="{{ url_for('ncp.delete_item', tipe='SIKI', kd_sdki=item.kd_sdki, id_or_kode=i.kd_siki) }}" class="text-danger ms-2" onclick="return confirm('Hapus?')"><i class="bi bi-trash"></i></a>
+                        </div>
+                    </div>
+
+                    <ul class="list-unstyled ms-3 ps-3 border-start border-3 border-info small mb-0">
+                        {% for s in i.saki_childs if (s.is_deleted == 0 or s.is_deleted is none) %}
+                        <li class="mb-2 d-flex justify-content-between">
+                            <div>
+                                <span class="badge bg-info text-dark rounded-pill" style="font-size: 0.6rem;">{{ s.kategori }}</span>
+                                <span class="text-dark">{{ s.nama }}</span>
+                            </div>
+                            <div class="btn-group">
+                                <button class="btn btn-sm text-muted p-0 me-1 btn-edit-saki" 
+                                    data-id="{{ s.id_saki }}" 
+                                    data-nama="{{ s.nama }}" 
+                                    data-kategori="{{ s.kategori }}">
+                                    <i class="bi bi-pencil" style="font-size: 0.7rem;"></i>
+                                </button>
+                                <a href="{{ url_for('ncp.delete_item', tipe='SAKI', kd_sdki=item.kd_sdki, id_or_kode=s.id_saki) }}" 
+                                   class="text-danger p-0" onclick="return confirm('Hapus aktivitas ini?')">
+                                    <i class="bi bi-x-lg" style="font-size: 0.7rem;"></i>
+                                </a>
+                            </div>
+                        </li>
+                        {% else %}
+                        <li class="text-muted fst-italic" style="font-size: 0.75rem;">Belum ada aktivitas.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% else %}
+                <li class="list-group-item text-center text-muted small py-4">Belum ada data.</li>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalAddGejala" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" action="{{ url_for('ncp.add_gejala') }}" method="POST">
+            <input type="hidden" name="kd_sdki" value="{{ item.kd_sdki }}">
+            <div class="modal-header bg-danger text-white"><h5 class="modal-title fw-bold">Tambah Gejala</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="row g-2 mb-2">
+                    <div class="col-6"><label class="small fw-bold">Jenis</label><select name="jenis" class="form-select"><option value="Mayor">Mayor</option><option value="Minor">Minor</option><option value="Faktor Risiko">Faktor Risiko</option></select></div>
+                    <div class="col-6"><label class="small fw-bold">Kategori</label><select name="kategori" class="form-select"><option value="Subjektif">Subjektif</option><option value="Objektif">Objektif</option></select></div>
+                </div>
+                <div class="mb-2"><label class="small fw-bold">Deskripsi</label><textarea name="gejala" class="form-control" rows="3" required></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-danger w-100 fw-bold">Simpan</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditGejala" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" action="{{ url_for('ncp.edit_gejala') }}" method="POST">
+            <input type="hidden" name="id" id="edit_gejala_id">
+            <div class="modal-header bg-warning"><h5 class="modal-title fw-bold">Edit Gejala</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="row g-2 mb-2">
+                    <div class="col-6"><label class="small fw-bold">Jenis</label><select name="jenis" id="edit_gejala_jenis" class="form-select"><option value="Mayor">Mayor</option><option value="Minor">Minor</option><option value="Faktor Risiko">Faktor Risiko</option></select></div>
+                    <div class="col-6"><label class="small fw-bold">Kategori</label><select name="kategori" id="edit_gejala_kategori" class="form-select"><option value="Subjektif">Subjektif</option><option value="Objektif">Objektif</option></select></div>
+                </div>
+                <div class="mb-2"><label class="small fw-bold">Deskripsi</label><textarea name="gejala" id="edit_gejala_teks" class="form-control" rows="3" required></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-warning w-100 fw-bold">Update</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="modalAddSLKI" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" action="{{ url_for('ncp.add_slki') }}" method="POST">
+            <input type="hidden" name="kd_sdki" value="{{ item.kd_sdki }}">
+            <div class="modal-header bg-success text-white"><h5 class="modal-title fw-bold">Tambah Luaran</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-2"><label class="small fw-bold">Kode SLKI</label><input type="text" name="kd_slki" class="form-control" placeholder="L.XXXX" required></div>
+                <div class="mb-2"><label class="small fw-bold">Nama Luaran</label><input type="text" name="nama" class="form-control" required></div>
+                <div class="mb-2"><label class="small fw-bold">Ekspektasi</label><select name="ekspektasi" class="form-select"><option value="Meningkat">Meningkat</option><option value="Menurun">Menurun</option><option value="Membaik">Membaik</option></select></div>
+                <div class="mb-2"><label class="small fw-bold">Kriteria</label><textarea name="definisi" class="form-control" rows="3"></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-success w-100 fw-bold">Simpan</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditSLKI" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" action="{{ url_for('ncp.edit_slki') }}" method="POST">
+            <input type="hidden" name="id" id="edit_slki_id">
+            <input type="hidden" name="kd_sdki" value="{{ item.kd_sdki }}">
+            <div class="modal-header bg-warning"><h5 class="modal-title fw-bold">Edit SLKI</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-2"><label class="small fw-bold">Kode SLKI</label><input type="text" name="kd_slki" id="edit_slki_kd" class="form-control" required></div>
+                <div class="mb-2"><label class="small fw-bold">Nama Luaran</label><input type="text" name="nama" id="edit_slki_nama" class="form-control" required></div>
+                <div class="mb-2"><label class="small fw-bold">Ekspektasi</label><select name="ekspektasi" id="edit_slki_ekspektasi" class="form-select"><option value="Meningkat">Meningkat</option><option value="Menurun">Menurun</option><option value="Membaik">Membaik</option></select></div>
+                <div class="mb-2"><label class="small fw-bold">Kriteria</label><textarea name="definisi" id="edit_slki_definisi" class="form-control" rows="3"></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-warning w-100 fw-bold">Update</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="modalAddSIKI" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" action="{{ url_for('ncp.add_siki') }}" method="POST">
+            <input type="hidden" name="kd_sdki" value="{{ item.kd_sdki }}">
+            <div class="modal-header bg-primary text-white"><h5 class="modal-title fw-bold">Tambah Intervensi</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-2"><label class="small fw-bold">Kode SIKI</label><input type="text" name="kd_siki" class="form-control" placeholder="I.XXXX" required></div>
+                <div class="mb-2"><label class="small fw-bold">Nama Intervensi</label><input type="text" name="nama" class="form-control" required></div>
+                <div class="mb-2"><label class="small fw-bold">Tindakan</label><textarea name="kategori" class="form-control" rows="4"></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary w-100 fw-bold">Simpan</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditSIKI" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" action="{{ url_for('ncp.edit_siki') }}" method="POST">
+            <input type="hidden" name="kd_siki" id="edit_siki_kd">
+            <input type="hidden" name="kd_sdki" value="{{ item.kd_sdki }}">
+            <div class="modal-header bg-warning"><h5 class="modal-title fw-bold">Edit SIKI</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-2"><label class="small fw-bold">Nama Intervensi</label><input type="text" name="nama" id="edit_siki_nama" class="form-control" required></div>
+                <div class="mb-2"><label class="small fw-bold">Tindakan</label><textarea name="kategori" id="edit_siki_kategori" class="form-control" rows="4"></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-warning w-100 fw-bold">Update</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="modalAddSAKI" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" action="{{ url_for('ncp.add_saki') }}" method="POST">
+            <input type="hidden" name="kd_sdki" value="{{ item.kd_sdki }}">
+            <input type="hidden" name="kd_siki" id="add_saki_kdsiki">
+            <div class="modal-header bg-info"><h5 class="modal-title fw-bold">Tambah Aktivitas</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label class="small fw-bold">Kategori</label>
+                    <select name="kategori" class="form-select">
+                        <option value="Observasi">Observasi</option>
+                        <option value="Terapeutik">Terapeutik</option>
+                        <option value="Edukasi">Edukasi</option>
+                        <option value="Kolaborasi">Kolaborasi</option>
+                    </select>
+                </div>
+                <div class="mb-2"><label class="small fw-bold">Nama Aktivitas</label><textarea name="nama" class="form-control" rows="3" required></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-info w-100 fw-bold">Simpan</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditSAKI" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" action="{{ url_for('ncp.edit_saki') }}" method="POST">
+            <input type="hidden" name="id" id="edit_saki_id">
+            <input type="hidden" name="kd_sdki" value="{{ item.kd_sdki }}">
+            <div class="modal-header bg-warning"><h5 class="modal-title fw-bold">Edit Aktivitas</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label class="small fw-bold">Kategori</label>
+                    <select name="kategori" id="edit_saki_kategori" class="form-select">
+                        <option value="Observasi">Observasi</option>
+                        <option value="Terapeutik">Terapeutik</option>
+                        <option value="Edukasi">Edukasi</option>
+                        <option value="Kolaborasi">Kolaborasi</option>
+                    </select>
+                </div>
+                <div class="mb-2"><label class="small fw-bold">Nama Aktivitas</label><textarea name="nama" id="edit_saki_nama" class="form-control" rows="3" required></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-warning w-100 fw-bold">Update</button></div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Gejala
+    document.querySelectorAll('.btn-edit-gejala').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.getElementById('edit_gejala_id').value = this.dataset.id;
+            document.getElementById('edit_gejala_jenis').value = this.dataset.jenis;
+            document.getElementById('edit_gejala_kategori').value = this.dataset.kategori;
+            document.getElementById('edit_gejala_teks').value = this.dataset.gejala;
+            new bootstrap.Modal(document.getElementById('modalEditGejala')).show();
+        });
+    });
+
+    // SLKI
+    document.querySelectorAll('.btn-edit-slki').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.getElementById('edit_slki_id').value = this.dataset.id;
+            document.getElementById('edit_slki_kd').value = this.dataset.kd;
+            document.getElementById('edit_slki_nama').value = this.dataset.nama;
+            document.getElementById('edit_slki_ekspektasi').value = this.dataset.ekspektasi;
+            document.getElementById('edit_slki_definisi').value = this.dataset.definisi;
+            new bootstrap.Modal(document.getElementById('modalEditSLKI')).show();
+        });
+    });
+
+    // SIKI
+    document.querySelectorAll('.btn-edit-siki').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.getElementById('edit_siki_kd').value = this.dataset.kd;
+            document.getElementById('edit_siki_nama').value = this.dataset.nama;
+            document.getElementById('edit_siki_kategori').value = this.dataset.kategori;
+            new bootstrap.Modal(document.getElementById('modalEditSIKI')).show();
+        });
+    });
+
+    // SAKI (ADD)
+    document.querySelectorAll('.btn-add-saki').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.getElementById('add_saki_kdsiki').value = this.dataset.kdsiki;
+            new bootstrap.Modal(document.getElementById('modalAddSAKI')).show();
+        });
+    });
+
+    // SAKI (EDIT)
+    document.querySelectorAll('.btn-edit-saki').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.getElementById('edit_saki_id').value = this.dataset.id;
+            document.getElementById('edit_saki_nama').value = this.dataset.nama;
+            document.getElementById('edit_saki_kategori').value = this.dataset.kategori;
+            new bootstrap.Modal(document.getElementById('modalEditSAKI')).show();
+        });
+    });
+});
+</script>
+{% endblock %}

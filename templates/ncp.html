@@ -1,0 +1,238 @@
+{% extends 'base.html' %}
+{% block title %}Katalog 3S{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+    <div>
+        <h4 class="fw-bold text-primary mb-0">Katalog Diagnosis (SDKI)</h4>
+        <p class="text-muted small mb-0">Kelola data induk Diagnosis Keperawatan</p>
+    </div>
+    
+    <div class="d-flex gap-2 flex-grow-1 flex-md-grow-0 justify-content-end">
+        <div class="input-group shadow-sm" style="max-width: 300px;">
+            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" id="searchInput" class="form-control border-start-0 ps-0" placeholder="Cari Kode atau Nama...">
+        </div>
+        <button class="btn btn-danger btn-sm shadow-sm text-nowrap" data-bs-toggle="modal" data-bs-target="#modalAddSDKI">
+            <i class="bi bi-plus-lg me-1"></i> Baru
+        </button>
+    </div>
+</div>
+
+<div id="errorAlert" class="alert alert-danger d-none shadow-sm" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-2"></i> <span id="errorMsg">Terjadi kesalahan.</span>
+</div>
+
+<div class="accordion shadow-sm" id="accordionSDKI"></div>
+
+<div id="loadingSentinel" class="text-center py-4">
+    <div id="loadingSpinner">
+        <div class="spinner-border text-primary spinner-border-sm" role="status"></div>
+        <span class="ms-2 text-muted small">Memuat data...</span>
+    </div>
+
+    <button id="btnLoadMore" class="btn btn-outline-primary btn-sm rounded-pill px-4 shadow-sm d-none">
+        Muat Lebih Banyak <i class="bi bi-arrow-down ms-1"></i>
+    </button>
+</div>
+
+<div id="emptyState" class="text-center py-5 d-none">
+    <i class="bi bi-folder2-open fs-1 text-muted opacity-50"></i>
+    <p class="mt-2 text-muted small">Data tidak ditemukan.</p>
+</div>
+
+<div class="modal fade" id="modalAddSDKI" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" action="{{ url_for('ncp.add_sdki') }}" method="POST">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold">Diagnosis Baru</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2"><label class="small fw-bold">Kode</label><input type="text" name="kd_sdki" class="form-control" placeholder="D.XXXX" required></div>
+                <div class="mb-2"><label class="small fw-bold">Diagnosis</label><input type="text" name="nama" class="form-control" required></div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6"><label class="small fw-bold">Kategori</label><input type="text" name="kategori" class="form-control"></div>
+                    <div class="col-6"><label class="small fw-bold">Subkategori</label><input type="text" name="subkategori" class="form-control"></div>
+                </div>
+                <div class="mb-2"><label class="small fw-bold">Definisi</label><textarea name="definisi" class="form-control" rows="3"></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-danger w-100 fw-bold">Simpan</button></div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        console.log("NCP Page Loaded. Initializing...");
+
+        let page = 1;
+        let isLoading = false;
+        let hasMore = true;
+        let searchQuery = "";
+        let debounceTimer;
+
+        // Element References
+        const container = document.getElementById('accordionSDKI');
+        const sentinel = document.getElementById('loadingSentinel');
+        const spinner = document.getElementById('loadingSpinner');
+        const btnLoadMore = document.getElementById('btnLoadMore');
+        const emptyState = document.getElementById('emptyState');
+        const errorAlert = document.getElementById('errorAlert');
+        const errorMsg = document.getElementById('errorMsg');
+        const searchInput = document.getElementById('searchInput');
+
+        // URL API
+        const API_URL = "{{ url_for('ncp.api_sdki_list') }}";
+
+        // Event Listener Tombol Load More
+        btnLoadMore.addEventListener('click', function() {
+            loadData();
+        });
+
+        async function loadData(reset = false) {
+            if (isLoading || (!hasMore && !reset)) return;
+            
+            isLoading = true;
+            
+            // UI Update: Sedang Loading
+            spinner.classList.remove('d-none');     // Munculkan Spinner
+            btnLoadMore.classList.add('d-none');    // Sembunyikan Tombol saat loading
+            sentinel.classList.remove('d-none');    // Pastikan container terlihat
+
+            if (reset) {
+                container.innerHTML = '';
+                page = 1;
+                hasMore = true;
+                emptyState.classList.add('d-none');
+                errorAlert.classList.add('d-none');
+            }
+
+            try {
+                const url = `${API_URL}?page=${page}&q=${encodeURIComponent(searchQuery)}`;
+                console.log("Fetching:", url);
+
+                const response = await fetch(url, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+
+                if (!response.ok) throw new Error(`Server Error: ${response.status}`);
+                
+                const contentType = response.headers.get("content-type");
+                if (!contentType || !contentType.includes("application/json")) {
+                    throw new Error("Server response invalid (HTML instead of JSON). Check backend logs.");
+                }
+
+                const data = await response.json();
+
+                if (data.error) throw new Error(data.message);
+
+                if (data.items.length === 0 && page === 1) {
+                    // Data Kosong total
+                    emptyState.classList.remove('d-none');
+                    sentinel.classList.add('d-none'); // Sembunyikan spinner & tombol
+                } else {
+                    renderItems(data.items);
+                    
+                    if (!data.has_next) { 
+                        // Data Habis
+                        hasMore = false;
+                        sentinel.classList.add('d-none'); // Sembunyikan semua
+                    } else {
+                        // Masih ada data
+                        page++;
+                        // UI Update: Loading Selesai, Tampilkan Tombol
+                        // (Observer akan otomatis klik ini jika visible, tapi kalau macet user bisa klik)
+                        btnLoadMore.classList.remove('d-none');
+                    }
+                }
+            } catch (error) {
+                console.error("Gagal load data:", error);
+                errorMsg.innerText = error.message;
+                errorAlert.classList.remove('d-none');
+                sentinel.classList.add('d-none'); // Hide loading area on error
+            } finally {
+                isLoading = false;
+                spinner.classList.add('d-none'); // Sembunyikan spinner
+            }
+        }
+
+        function renderItems(items) {
+            let html = '';
+            items.forEach(d => {
+                const safeId = d.kd_sdki.replace(/\./g, '');
+                
+                const renderList = (list, type, color) => {
+                    if (!list || list.length === 0) return '<li class="list-group-item text-muted fst-italic bg-transparent small">Kosong</li>';
+                    return list.map(i => `
+                        <li class="list-group-item bg-transparent py-1 px-2 border-bottom-dashed">
+                            ${type ? `<span class="fw-bold text-muted" style="font-size:0.7em">${i.jenis}</span>` : ''}
+                            ${color ? `<span class="badge ${color} me-1" style="font-size:0.65em">${i.kode}</span>` : ''}
+                            <span style="font-size:0.85em">${i.nama || i.gejala}</span>
+                            ${i.saki_childs && i.saki_childs.length > 0 ? 
+                                `<div class="mt-1 ps-2 border-start border-2 border-info bg-light rounded p-1" style="font-size:0.75em">
+                                    ${i.saki_childs.map(s => `<div>• ${s.nama}</div>`).join('')}
+                                 </div>` : ''}
+                        </li>`).join('');
+                };
+
+                html += `
+                <div class="accordion-item mb-2 border-0 shadow-sm rounded overflow-hidden fade-in">
+                    <h2 class="accordion-header" id="h${safeId}">
+                        <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#c${safeId}">
+                            <span class="badge bg-danger me-2">${d.kd_sdki}</span>
+                            <span class="fw-bold text-dark small text-truncate">${d.nama}</span>
+                        </h2>
+                    <div id="c${safeId}" class="accordion-collapse collapse" data-bs-parent="#accordionSDKI">
+                        <div class="accordion-body bg-light pt-2 pb-3">
+                            <div class="d-flex justify-content-between mb-2 pb-2 border-bottom">
+                                <small class="text-muted fst-italic text-truncate" style="max-width:70%">${d.definisi || ''}</small>
+                                <div>
+                                    <a href="/ncp/detail/${d.kd_sdki}" class="btn btn-xs btn-primary py-0 px-2" style="font-size:0.75rem">Edit</a>
+                                    <a href="/ncp/delete/SDKI/${d.kd_sdki}/${d.kd_sdki}" class="btn btn-xs btn-outline-danger py-0 px-2 border-0" onclick="return confirm('Hapus?')"><i class="bi bi-trash"></i></a>
+                                </div>
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-md-4"><div class="card h-100 border-0"><div class="card-header py-1 bg-white small fw-bold text-danger">Gejala</div><ul class="list-group list-group-flush">${renderList(d.gejala_childs, true, null)}</ul></div></div>
+                                <div class="col-md-4"><div class="card h-100 border-0"><div class="card-header py-1 bg-white small fw-bold text-success">Luaran</div><ul class="list-group list-group-flush">${renderList(d.slki_childs, false, 'bg-success')}</ul></div></div>
+                                <div class="col-md-4"><div class="card h-100 border-0"><div class="card-header py-1 bg-white small fw-bold text-primary">Intervensi</div><ul class="list-group list-group-flush">${renderList(d.siki_childs, false, 'bg-primary')}</ul></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            });
+            container.insertAdjacentHTML('beforeend', html);
+        }
+
+        // Init Load
+        loadData();
+
+        // Infinite Scroll Observer
+        // Tetap kita pasang, jadi kalau scroll lancar dia auto-load.
+        // Kalau macet, tombol "Muat Lebih Banyak" tersedia.
+        const observer = new IntersectionObserver(e => {
+            if (e[0].isIntersecting && hasMore && !isLoading) {
+                console.log("Observer triggered load.");
+                loadData();
+            }
+        }, { rootMargin: "100px" });
+        
+        observer.observe(sentinel);
+
+        // Search Input
+        searchInput.addEventListener('input', (e) => {
+            clearTimeout(debounceTimer);
+            searchQuery = e.target.value;
+            debounceTimer = setTimeout(() => loadData(true), 500);
+        });
+    });
+</script>
+
+<style>
+    .btn-xs { padding: 1px 5px; font-size: 12px; line-height: 1.5; border-radius: 3px; }
+    .fade-in { animation: fadeIn 0.3s ease-in; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+{% endblock %}

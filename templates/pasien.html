@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+
+{% block title %}Master Data Pasien{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-3">
+    
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold text-teal"><i class="bi bi-person-lines-fill me-2"></i> Data Pasien</h5>
+            
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalPasien" onclick="resetForm()">
+                <i class="bi bi-plus-lg"></i> Tambah Pasien
+            </button>
+        </div>
+        
+        <div class="card-body">
+            <form method="GET" action="{{ url_for('pasien.index') }}" class="mb-3">
+                <div class="input-group" style="max-width: 300px;">
+                    <input type="text" name="q" class="form-control" placeholder="Cari Nama / RM / NIK..." value="{{ q or '' }}">
+                    <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search"></i></button>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>No. RM</th>
+                            <th>NIK</th>
+                            <th>Nama Pasien</th>
+                            <th>L/P</th>
+                            <th>Tgl Lahir</th>
+                            <th>Alamat</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in data_pasien %}
+                        <tr>
+                            <td class="fw-bold text-primary">{{ p.prn }}</td>
+                            <td>{{ p.nik or '-' }}</td>
+                            <td class="fw-bold">{{ p.nama }}</td>
+                            <td>
+                                {% if p.jenis_kelamin == 'L' %}
+                                    <span class="badge bg-info text-dark">L</span>
+                                {% else %}
+                                    <span class="badge bg-danger-subtle text-danger">P</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ p.tgl_lahir.strftime('%d-%m-%Y') if p.tgl_lahir else '-' }}</td>
+                            <td><small class="text-muted">{{ p.alamat or '-' }}</small></td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-warning me-1" 
+                                        data-bs-toggle="modal" 
+                                        data-bs-target="#modalEditPasien"
+                                        data-id="{{ p.id_pasien }}"
+                                        data-prn="{{ p.prn }}"
+                                        data-nik="{{ p.nik or '' }}"
+                                        data-nama="{{ p.nama }}"
+                                        data-tmpl="{{ p.tempat_lahir or '' }}"
+                                        data-tgl="{{ p.tgl_lahir or '' }}"
+                                        data-jk="{{ p.jenis_kelamin }}"
+                                        data-agm="{{ p.agama }}"
+                                        data-almt="{{ p.alamat or '' }}"
+                                        onclick="isiFormEdit(this)">
+                                    <i class="bi bi-pencil-square"></i>
+                                </button>
+
+                                <a href="{{ url_for('pasien.hapus', id=p.id_pasien) }}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Hapus pasien {{ p.nama }}?')">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-muted">
+                                <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                                Belum ada data pasien.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalPasien" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">Form Pasien Baru</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('pasien.tambah') }}" method="POST" id="formPasien">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">No. RM <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="prn" required placeholder="001234" value="{{ form_data.prn if form_data else '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">NIK</label>
+                            <input type="text" class="form-control" name="nik" maxlength="16" value="{{ form_data.nik if form_data else '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">Nama <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="nama" required oninput="this.value=this.value.toUpperCase()" value="{{ form_data.nama if form_data else '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Tempat Lahir</label>
+                            <input type="text" class="form-control" name="tempat_lahir" value="{{ form_data.tempat_lahir if form_data else '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Tanggal Lahir</label>
+                            <input type="date" class="form-control" name="tgl_lahir" value="{{ form_data.tgl_lahir if form_data else '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Jenis Kelamin</label>
+                            <select class="form-select" name="jenis_kelamin">
+                                <option value="L" {% if form_data and form_data.jenis_kelamin == 'L' %}selected{% endif %}>Laki-laki</option>
+                                <option value="P" {% if form_data and form_data.jenis_kelamin == 'P' %}selected{% endif %}>Perempuan</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Agama</label>
+                            <select class="form-select" name="agama">
+                                {% for ag in ['Islam','Kristen','Katolik','Hindu','Buddha','Lainnya'] %}
+                                <option value="{{ ag }}" {% if form_data and form_data.agama == ag %}selected{% endif %}>{{ ag }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label">Alamat</label>
+                            <textarea class="form-control" name="alamat" rows="2">{{ form_data.alamat if form_data else '' }}</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success">Simpan Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditPasien" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i>Edit Data Pasien</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            
+            <form action="{{ url_for('pasien.update') }}" method="POST">
+                <input type="hidden" name="id_pasien" id="edit_id">
+
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">No. RM</label>
+                            <input type="text" class="form-control" name="prn" id="edit_prn" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">NIK</label>
+                            <input type="text" class="form-control" name="nik" id="edit_nik" maxlength="16">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">Nama <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="nama" id="edit_nama" required oninput="this.value=this.value.toUpperCase()">
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label">Tempat Lahir</label>
+                            <input type="text" class="form-control" name="tempat_lahir" id="edit_tempat">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Tanggal Lahir</label>
+                            <input type="date" class="form-control" name="tgl_lahir" id="edit_tgl">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Jenis Kelamin</label>
+                            <select class="form-select" name="jenis_kelamin" id="edit_jk">
+                                <option value="L">Laki-laki</option>
+                                <option value="P">Perempuan</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Agama</label>
+                            <select class="form-select" name="agama" id="edit_agama">
+                                {% for ag in ['Islam','Kristen','Katolik','Hindu','Buddha','Lainnya'] %}
+                                <option value="{{ ag }}">{{ ag }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label">Alamat</label>
+                            <textarea class="form-control" name="alamat" id="edit_alamat" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning fw-bold">Update Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    // Init Modal Tambah (untuk Error Handling)
+    var modalElement = document.getElementById('modalPasien');
+    var myModal = new bootstrap.Modal(modalElement);
+
+    function resetForm() {
+        document.getElementById('formPasien').reset();
+    }
+
+    // --- FUNGSI ISI DATA EDIT (PENTING) ---
+    function isiFormEdit(btn) {
+        // Ambil data dari atribut tombol
+        document.getElementById('edit_id').value = btn.getAttribute('data-id');
+        document.getElementById('edit_prn').value = btn.getAttribute('data-prn');
+        document.getElementById('edit_nik').value = btn.getAttribute('data-nik');
+        document.getElementById('edit_nama').value = btn.getAttribute('data-nama');
+        document.getElementById('edit_tempat').value = btn.getAttribute('data-tmpl');
+        document.getElementById('edit_tgl').value = btn.getAttribute('data-tgl');
+        document.getElementById('edit_jk').value = btn.getAttribute('data-jk');
+        document.getElementById('edit_agama').value = btn.getAttribute('data-agm');
+        document.getElementById('edit_alamat').value = btn.getAttribute('data-almt');
+    }
+
+    // Auto Open Modal jika Error Tambah
+    {% if show_modal %}
+        document.addEventListener('DOMContentLoaded', function() {
+            myModal.show();
+        });
+    {% endif %}
+
+    // Toast Notification
+    const Toast = Swal.mixin({
+        toast: true, position: 'top-end', showConfirmButton: false, timer: 3000, timerProgressBar: true,
+        didOpen: (toast) => { toast.addEventListener('mouseenter', Swal.stopTimer); toast.addEventListener('mouseleave', Swal.resumeTimer); }
+    });
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                var iconType = 'info';
+                if ("{{ category }}" == "success") iconType = "success";
+                else if ("{{ category }}" == "error" || "{{ category }}" == "danger") iconType = "error";
+                else if ("{{ category }}" == "warning") iconType = "warning";
+                Toast.fire({ icon: iconType, title: "{{ message }}" });
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+</script>
+{% endblock %}

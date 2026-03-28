@@ -1,0 +1,603 @@
+{% extends 'base.html' %}
+
+{% block title %}Manajemen Kunjungan{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
+<style>
+    /* --- GLOBAL UTILITIES --- */
+    .avatar-circle {
+        width: 40px; height: 40px;
+        border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: bold;
+    }
+
+    /* --- TOOLBAR & CONTAINER --- */
+    .toolbar-container {
+        background: #fff; padding: 1rem; border-radius: var(--card-radius);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); margin-bottom: 1.5rem;
+    }
+    
+    /* --- TABLE VIEW STYLING --- */
+    .table-responsive {
+        position: relative; min-height: 300px; background: white; border-radius: var(--card-radius);
+    }
+    
+    /* --- CARD VIEW STYLING (NEW) --- */
+    .visit-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+    }
+    .visit-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.08);
+        border-color: var(--primary-blue);
+    }
+    .card-type-icon {
+        width: 45px; height: 45px;
+        border-radius: 12px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.25rem;
+        flex-shrink: 0;
+    }
+    .visit-no-badge {
+        font-family: monospace;
+        letter-spacing: -0.5px;
+        background: #f1f5f9;
+        color: #475569;
+        padding: 4px 8px;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-weight: 700;
+    }
+
+    /* --- VIEW SWITCHER BUTTONS --- */
+    .btn-view {
+        border: 1px solid #e2e8f0;
+        color: #64748b;
+        background: white;
+        padding: 6px 12px;
+        transition: all 0.2s;
+    }
+    .btn-view:hover { background: #f8fafc; color: var(--primary-blue); }
+    .btn-view.active {
+        background: var(--primary-blue);
+        color: white;
+        border-color: var(--primary-blue);
+    }
+
+    /* --- LOADER --- */
+    #loader-overlay {
+        position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.8);
+        z-index: 10; display: none; align-items: center; justify-content: center; border-radius: var(--card-radius);
+    }
+
+    /* --- PAGINATION & DROPDOWN FIX --- */
+    .pagination-custom .page-link { border: none; color: var(--text-muted); border-radius: 8px; margin: 0 2px; font-weight: 600; cursor: pointer; }
+    .pagination-custom .page-item.active .page-link { background-color: var(--primary-blue); color: white; }
+    .ts-dropdown { z-index: 2055 !important; }
+    .ts-control { border-radius: 0.5rem; padding: 10px; }
+</style>
+{% endblock %}
+
+{% block header %}
+<div class="row mb-4 align-items-center">
+    <div class="col">
+        <h3 class="fw-800 text-primary-blue mb-0" id="headerTitle"><i class="bi bi-grid-fill me-2"></i>Semua Kunjungan</h3>
+        <p class="text-muted small mb-0" id="headerDesc">Rekapitulasi aktifitas kunjungan pasien.</p>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-primary px-4 py-2 shadow-sm d-flex align-items-center gap-2" 
+                style="border-radius: 12px; background-color: var(--primary-blue);" 
+                onclick="openAddModal()">
+            <i class="bi bi-plus-lg"></i>
+            <span class="fw-bold d-none d-md-inline">Registrasi Baru</span>
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="toolbar-container d-flex flex-wrap gap-3 align-items-center justify-content-between">
+    <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-light border" id="btnPrevDay" title="Mundur"><i class="bi bi-chevron-left"></i></button>
+        <div class="input-group" style="width: 160px;">
+            <span class="input-group-text bg-white border-end-0"><i class="bi bi-calendar-event text-primary"></i></span>
+            <input type="text" id="dateFilter" class="form-control border-start-0 ps-0 fw-bold text-center bg-white" placeholder="Tanggal">
+        </div>
+        <button class="btn btn-light border" id="btnNextDay" title="Maju"><i class="bi bi-chevron-right"></i></button>
+        
+        <div class="vr mx-2 text-muted"></div>
+        
+        <div class="btn-group shadow-sm rounded-3 overflow-hidden">
+            <button class="btn btn-view active" id="viewListBtn" onclick="switchView('list')" title="Tampilan List">
+                <i class="bi bi-list-ul"></i>
+            </button>
+            <button class="btn btn-view" id="viewCardBtn" onclick="switchView('card')" title="Tampilan Kartu">
+                <i class="bi bi-grid-fill"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 flex-grow-1 justify-content-end">
+        <input type="hidden" id="urlTipeParam" value="{{ request.args.get('tipe', 'ALL') }}">
+        
+        <select class="form-select w-auto border-0 bg-light fw-semibold" id="filterTipe">
+            <option value="ALL">Semua Tipe</option>
+            <option value="O">Rawat Jalan</option>
+            <option value="I">Rawat Inap</option>
+            <option value="E">IGD</option>
+        </select>
+
+        <div class="input-group shadow-sm" style="max-width: 250px;">
+            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" id="searchInput" class="form-control border-start-0 ps-0" placeholder="Cari Pasien...">
+        </div>
+
+        <button class="btn btn-light border shadow-sm" id="btnSort" title="Urutkan Waktu">
+            <i class="bi bi-sort-down" id="sortIcon"></i>
+        </button>
+    </div>
+</div>
+
+<div class="position-relative" style="min-height: 300px;">
+    <div id="loader-overlay"><div class="spinner-border text-primary" role="status"></div></div>
+
+    <div id="listViewContainer" class="table-responsive shadow-sm border-0 fade-in">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="bg-light">
+                <tr>
+                    <th class="ps-4 py-3 text-muted small fw-bold">NO. KUNJUNGAN</th>
+                    <th class="py-3 text-muted small fw-bold">WAKTU</th>
+                    <th class="py-3 text-muted small fw-bold">IDENTITAS PASIEN</th>
+                    <th class="py-3 text-muted small fw-bold">UNIT & TIPE</th>
+                    <th class="py-3 text-muted small fw-bold">STATUS</th>
+                    <th class="text-center py-3 text-muted small fw-bold">AKSI</th>
+                </tr>
+            </thead>
+            <tbody id="visitTableBody">
+                </tbody>
+        </table>
+    </div>
+
+    <div id="cardViewContainer" class="row g-3 d-none fade-in">
+        </div>
+
+    <div id="emptyState" class="text-center py-5 d-none">
+        <img src="https://cdn-icons-png.flaticon.com/512/7486/7486744.png" width="80" class="opacity-25 mb-3">
+        <p class="text-muted fw-bold mt-2">Tidak ada data ditemukan.</p>
+    </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mt-3 px-2">
+    <div class="text-muted small">
+        Menampilkan <span id="startEntry" class="fw-bold">0</span>-<span id="endEntry" class="fw-bold">0</span> dari <span id="totalEntry" class="fw-bold">0</span>
+    </div>
+    <nav>
+        <ul class="pagination pagination-custom mb-0" id="paginationContainer"></ul>
+    </nav>
+</div>
+
+<div class="modal fade" id="visitModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <form id="visitForm" method="POST">
+                <div class="modal-header border-0 bg-primary text-white" id="modalHeader">
+                    <h5 class="modal-title fw-bold" id="modalTitle">Registrasi Kunjungan</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div id="pasien_selector_section" class="mb-3">
+                        <label class="form-label fw-bold small">CARI DATA PASIEN</label>
+                        <select id="select-pasien" name="prn" placeholder="Ketik Nama / PRN..."></select>
+                        <input type="hidden" name="nama" id="hidden_nama">
+                    </div>
+                    <div id="pasien_readonly_section" class="mb-3 d-none">
+                        <div class="p-3 bg-light rounded-3 d-flex align-items-center">
+                            <div class="avatar-circle me-3 bg-primary text-white" style="width:40px;height:40px;">
+                                <i class="bi bi-person-fill"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-0 fw-bold" id="display_nama">Nama Pasien</h6>
+                                <small class="text-muted" id="display_prn">PRN: -</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Tipe Kunjungan</label>
+                            <select class="form-select" name="tipe_kunjungan" id="f_tipe" required>
+                                <option value="O">Rawat Jalan (Outpatient)</option>
+                                <option value="I">Rawat Inap (Inpatient)</option>
+                                <option value="E">Emergency (IGD)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Unit Tujuan</label>
+                            <input type="text" class="form-control" name="kode_unit" id="f_unit" required>
+                        </div>
+                        <div class="col-12" id="status_section">
+                            <label class="form-label small fw-bold">Status</label>
+                            <select class="form-select" name="status" id="f_status">
+                                <option value="Active">Active</option>
+                                <option value="Check-Out">Check-Out / Selesai</option>
+                                <option value="Cancel">Batal</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">Remark / Catatan</label>
+                            <textarea class="form-control" name="remark" id="f_remark" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0">
+                    <button type="button" class="btn btn-link text-muted" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="btnSubmit">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/id.js"></script>
+
+<script>
+    // --- APP STATE ---
+    const state = {
+        page: 1, limit: 10, sortDesc: true,
+        date: new Date(),
+        filterTipe: document.getElementById('urlTipeParam').value || 'ALL', 
+        search: '',
+        viewMode: 'list', // 'list' or 'card'
+        data: []
+    };
+
+    // --- DOM ELEMENTS ---
+    const els = {
+        tbody: document.getElementById('visitTableBody'),
+        cardContainer: document.getElementById('cardViewContainer'),
+        listView: document.getElementById('listViewContainer'),
+        loader: document.getElementById('loader-overlay'),
+        empty: document.getElementById('emptyState'),
+        dateIn: document.getElementById('dateFilter'),
+        tipeIn: document.getElementById('filterTipe'),
+        searchIn: document.getElementById('searchInput'),
+        headerTitle: document.getElementById('headerTitle'),
+        headerDesc: document.getElementById('headerDesc')
+    };
+
+    // --- GLOBAL VARS ---
+    let tsControl, datePicker, modalInstance = null;
+    const form = document.getElementById('visitForm');
+
+    // --- INITIALIZATION ---
+    document.addEventListener("DOMContentLoaded", () => {
+        // 1. Setup UI Awal
+        els.tipeIn.value = state.filterTipe;
+        updateHeader(state.filterTipe);
+        
+        // 2. Load View Preferences (Optional: Simpan di LocalStorage)
+        const savedView = localStorage.getItem('visitViewMode') || 'list';
+        switchView(savedView);
+
+        // 3. Init Libs
+        initDatepicker();
+        initTomSelect();
+        fetchData(); // Load Data Utama
+
+        // 4. Event Listeners
+        document.getElementById('btnPrevDay').onclick = () => changeDate(-1);
+        document.getElementById('btnNextDay').onclick = () => changeDate(1);
+        document.getElementById('btnSort').onclick = toggleSort;
+        
+        els.tipeIn.onchange = (e) => {
+            state.filterTipe = e.target.value;
+            state.page = 1;
+            updateHeader(state.filterTipe);
+            renderData();
+        };
+
+        els.searchIn.oninput = debounce((e) => {
+            state.search = e.target.value.toLowerCase();
+            state.page = 1;
+            renderData();
+        }, 300);
+    });
+
+    // --- VIEW SWITCHER LOGIC ---
+    window.switchView = (mode) => {
+        state.viewMode = mode;
+        localStorage.setItem('visitViewMode', mode);
+
+        // Update Button State
+        document.getElementById('viewListBtn').classList.toggle('active', mode === 'list');
+        document.getElementById('viewCardBtn').classList.toggle('active', mode === 'card');
+
+        // Toggle Container Visibility
+        if (mode === 'list') {
+            els.listView.classList.remove('d-none');
+            els.cardContainer.classList.add('d-none');
+        } else {
+            els.listView.classList.add('d-none');
+            els.cardContainer.classList.remove('d-none');
+        }
+        
+        // Re-render (hanya untuk memastikan pagination benar)
+        renderData();
+    };
+
+    // --- API FETCH ---
+    async function fetchData() {
+        els.loader.style.display = 'flex';
+        const dateStr = state.date.toISOString().split('T')[0];
+        try {
+            const res = await fetch(`/api/visits?date=${dateStr}`);
+            if(!res.ok) throw new Error("Gagal ambil data");
+            const json = await res.json();
+            state.data = json.data; 
+            state.page = 1;
+            renderData();
+        } catch (err) {
+            console.error(err);
+        } finally {
+            els.loader.style.display = 'none';
+        }
+    }
+
+    // --- RENDER FUNCTION (DUAL MODE) ---
+    function renderData() {
+        // Reset Containers
+        els.tbody.innerHTML = '';
+        els.cardContainer.innerHTML = '';
+        
+        // 1. Filtering
+        let result = state.data.filter(item => {
+            const matchSearch = item.nama.toLowerCase().includes(state.search) || 
+                                item.prn.includes(state.search);
+            
+            let requiredDbCode = null;
+            if(state.filterTipe === 'O') requiredDbCode = 'O';
+            else if(state.filterTipe === 'I') requiredDbCode = 'I';
+            else if(state.filterTipe === 'E') requiredDbCode = 'E';
+
+            const matchTipe = (state.filterTipe === 'ALL') || (item.tipe_kunjungan === requiredDbCode);
+            return matchSearch && matchTipe;
+        });
+
+        // 2. Sorting
+        result.sort((a, b) => {
+            const tA = a.jam_register; const tB = b.jam_register;
+            return state.sortDesc ? tB.localeCompare(tA) : tA.localeCompare(tB);
+        });
+
+        // 3. Pagination Logic
+        const total = result.length;
+        const start = (state.page - 1) * state.limit;
+        const end = start + state.limit;
+        const sliced = result.slice(start, end);
+
+        // Update Info Pagination
+        document.getElementById('totalEntry').innerText = total;
+        document.getElementById('startEntry').innerText = total > 0 ? start + 1 : 0;
+        document.getElementById('endEntry').innerText = Math.min(end, total);
+        renderPagination(Math.ceil(total / state.limit));
+
+        // 4. Empty State
+        if(total === 0) {
+            els.empty.classList.remove('d-none');
+            return;
+        }
+        els.empty.classList.add('d-none');
+
+        // 5. Generate HTML loop
+        sliced.forEach(v => {
+            // [PERBAIKAN LINK PARIPURNA] 
+            // Tambahkan &tipe=... agar sinkron dengan sidebar EMR logic
+            const emrUrl = `/emr/dashboard/${v.visit_no}?no_rm=${v.prn}&tipe=${v.tipe_kunjungan}`;
+            
+            // Variabel Helper
+            const safeNama = escapeHtml(v.nama);
+            const safeRemark = escapeHtml(v.remark);
+            const typeConf = getTypeConfig(v.tipe_kunjungan); // Ambil config warna & icon
+            
+            // --- A. HTML UNTUK LIST VIEW (Update Badge Visual) ---
+            const listRow = `
+            <tr>
+                <td class="ps-4 fw-bold text-dark">${v.visit_no}</td>
+                <td class="text-muted small">${v.jam_register}</td>
+                <td>
+                    <div class="fw-bold text-main">${v.nama}</div>
+                    <div class="text-muted x-small"><i class="bi bi-card-text me-1"></i>${v.prn}</div>
+                </td>
+                <td>
+                    <span class="badge ${typeConf.bg} ${typeConf.color} rounded-pill px-3 border border-opacity-25">
+                        <i class="${typeConf.icon} me-1"></i>${v.tipe_kunjungan}
+                    </span>
+                    <div class="text-muted small mt-1 ms-1">${v.kode_unit}</div>
+                </td>
+                <td>${getStatusBadge(v.status)}</td>
+                <td class="text-center">
+                    <div class="d-flex justify-content-center gap-2">
+                        <a href="${emrUrl}" class="btn btn-light btn-sm text-primary border" title="Buka EMR">
+                            <i class="bi bi-file-earmark-medical-fill"></i>
+                        </a>
+                        <button class="btn btn-light btn-sm text-warning border" 
+                            onclick="openEditModal('${v.id_visit}', '${safeNama}', '${v.prn}', '${v.tipe_kunjungan}', '${v.kode_unit}', '${v.status}', '${safeRemark}')">
+                            <i class="bi bi-pencil-square"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>`;
+            els.tbody.insertAdjacentHTML('beforeend', listRow);
+
+            // --- B. HTML UNTUK CARD VIEW ---
+            const cardItem = `
+            <div class="col-md-6 col-lg-4">
+                <div class="visit-card p-3 h-100 d-flex flex-column shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="visit-no-badge">${v.visit_no}</span>
+                        <small class="text-muted fw-bold"><i class="bi bi-clock me-1"></i>${v.jam_register}</small>
+                    </div>
+                    
+                    <div class="d-flex align-items-center mb-4 flex-grow-1">
+                        <div class="card-type-icon me-3 ${typeConf.bg} ${typeConf.color}">
+                            <i class="${typeConf.icon}"></i>
+                        </div>
+                        <div style="min-width:0;">
+                            <h6 class="mb-1 fw-bold text-truncate" title="${v.nama}">${v.nama}</h6>
+                            <div class="text-muted small d-flex align-items-center">
+                                <i class="bi bi-person-vcard me-1"></i> ${v.prn}
+                            </div>
+                            <div class="small text-muted text-truncate mt-1">Unit: ${v.kode_unit}</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center justify-content-between pt-3 border-top gap-2">
+                        ${getStatusBadge(v.status)}
+                        <div class="d-flex gap-2">
+                            <a href="${emrUrl}" class="btn btn-sm btn-primary px-3 rounded-pill fw-bold" title="Buka EMR">
+                                EMR <i class="bi bi-arrow-right-short"></i>
+                            </a>
+                            <button class="btn btn-sm btn-light text-warning border rounded-circle" 
+                                style="width:32px;height:32px;padding:0;"
+                                onclick="openEditModal('${v.id_visit}', '${safeNama}', '${v.prn}', '${v.tipe_kunjungan}', '${v.kode_unit}', '${v.status}', '${safeRemark}')">
+                                <i class="bi bi-pencil-fill small"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+            els.cardContainer.insertAdjacentHTML('beforeend', cardItem);
+        });
+    }
+
+    // --- HELPER FUNCTIONS ---
+    function getTypeConfig(tipe) {
+        if(tipe === 'I') return { icon: 'bi-hospital-fill', bg: 'bg-info-subtle', color: 'text-info' };
+        if(tipe === 'E') return { icon: 'bi-lightning-charge-fill', bg: 'bg-danger-subtle', color: 'text-danger' };
+        return { icon: 'bi-person-walking', bg: 'bg-success-subtle', color: 'text-success' };
+    }
+
+    function getStatusBadge(s) {
+        if(s === 'Active') return '<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">Aktif</span>';
+        if(s === 'Check-Out') return '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Selesai</span>';
+        return `<span class="badge bg-warning-subtle text-warning rounded-pill">${s}</span>`;
+    }
+
+    function updateHeader(tipe) {
+        if(tipe === 'O') {
+            els.headerTitle.innerHTML = '<i class="bi bi-person-walking me-2"></i>Rawat Jalan (Outpatient)';
+            els.headerDesc.innerText = 'Daftar antrian poli dan rawat jalan.';
+        } else if(tipe === 'I') {
+            els.headerTitle.innerHTML = '<i class="bi bi-hospital me-2"></i>Rawat Inap (Inpatient)';
+            els.headerDesc.innerText = 'Monitoring pasien opname dan bangsal.';
+        } else if(tipe === 'E') {
+            els.headerTitle.innerHTML = '<i class="bi bi-lightning-charge-fill text-danger me-2"></i>Emergency (IGD)';
+            els.headerDesc.innerText = 'Pasien gawat darurat dan prioritas.';
+        } else {
+            els.headerTitle.innerHTML = '<i class="bi bi-grid-fill me-2"></i>Semua Kunjungan';
+            els.headerDesc.innerText = 'Rekapitulasi seluruh aktifitas kunjungan.';
+        }
+    }
+
+    // --- UTILS (TomSelect, DatePicker, Pagination, Modal) ---
+    function initTomSelect() {
+        tsControl = new TomSelect("#select-pasien", {
+            valueField: 'prn', labelField: 'nama', searchField: ['nama', 'prn'],
+            load: (q, cb) => {
+                if(!q) return cb();
+                fetch(`/api/search_pasien?q=${encodeURIComponent(q)}`)
+                    .then(r=>r.json()).then(j=>cb(j.results)).catch(()=>cb());
+            },
+            onChange: (v) => { 
+                if(tsControl.options[v]) document.getElementById('hidden_nama').value = tsControl.options[v].nama; 
+            }
+        });
+    }
+
+    function initDatepicker() {
+        datePicker = flatpickr("#dateFilter", {
+            locale: "id", dateFormat: "Y-m-d", altInput: true, altFormat: "d F Y", defaultDate: state.date,
+            onChange: (d) => { state.date = d[0]; fetchData(); }
+        });
+    }
+
+    function changeDate(days) {
+        state.date.setDate(state.date.getDate() + days);
+        datePicker.setDate(state.date); fetchData();
+    }
+
+    function renderPagination(pages) {
+        const cont = document.getElementById('paginationContainer');
+        cont.innerHTML = '';
+        if(pages <= 1) return;
+        const createLi = (page, icon, disabled, active) => `
+            <li class="page-item ${disabled?'disabled':''} ${active?'active':''}">
+                <a class="page-link" href="#" onclick="changePage(${page})">${icon}</a>
+            </li>`;
+        cont.insertAdjacentHTML('beforeend', createLi(state.page-1, '<i class="bi bi-chevron-left"></i>', state.page===1, false));
+        for(let i=1; i<=pages; i++) {
+            cont.insertAdjacentHTML('beforeend', createLi(i, i, false, state.page===i));
+        }
+        cont.insertAdjacentHTML('beforeend', createLi(state.page+1, '<i class="bi bi-chevron-right"></i>', state.page===pages, false));
+    }
+
+    window.changePage = (p) => { state.page = p; renderData(); };
+    function toggleSort() { 
+        state.sortDesc = !state.sortDesc; 
+        document.getElementById('sortIcon').className = state.sortDesc ? 'bi bi-sort-down' : 'bi bi-sort-up';
+        renderData(); 
+    }
+    function debounce(func, wait) { let t; return (...args) => { clearTimeout(t); t = setTimeout(() => func.apply(this, args), wait); }; }
+    function escapeHtml(t) { return t ? t.replace(/"/g, "&quot;").replace(/'/g, "&#039;") : ""; }
+
+    // --- MODAL TRIGGERS ---
+    function getModal() {
+        if (!modalInstance) modalInstance = new bootstrap.Modal(document.getElementById('visitModal'));
+        return modalInstance;
+    }
+
+    window.openAddModal = () => {
+        form.reset(); 
+        if(tsControl) tsControl.clear(); 
+        form.action = "{{ url_for('visit.add_visit') }}";
+        document.getElementById('modalTitle').innerText = "Registrasi Baru";
+        document.getElementById('modalHeader').className = "modal-header border-0 bg-primary text-white";
+        document.getElementById('btnSubmit').className = "btn btn-primary px-4";
+        document.getElementById('pasien_selector_section').classList.remove('d-none');
+        document.getElementById('pasien_readonly_section').classList.add('d-none');
+        document.getElementById('status_section').classList.add('d-none');
+        getModal().show();
+    };
+
+    window.openEditModal = (id, nama, prn, tipe, unit, status, remark) => {
+        form.reset();
+        form.action = `/visit/edit/${id}`;
+        document.getElementById('modalTitle').innerText = "Edit Kunjungan";
+        document.getElementById('modalHeader').className = "modal-header border-0 bg-warning text-dark";
+        document.getElementById('btnSubmit').className = "btn btn-warning px-4";
+        document.getElementById('pasien_selector_section').classList.add('d-none');
+        document.getElementById('pasien_readonly_section').classList.remove('d-none');
+        document.getElementById('display_nama').innerText = nama;
+        document.getElementById('display_prn').innerText = prn;
+        document.getElementById('f_tipe').value = tipe;
+        document.getElementById('f_unit').value = unit;
+        document.getElementById('f_status').value = status;
+        document.getElementById('f_remark').value = remark;
+        document.getElementById('status_section').classList.remove('d-none');
+        getModal().show();
+    };
+</script>
+{% endblock %}

@@ -1,0 +1,188 @@
+{% extends 'base_emr.html' %} {% block content %}
+<div class="container-fluid mt-4">
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-edit"></i> Edit Care Plan (NCP)</h5>
+            <span class="badge bg-dark">{{ pasien.visit_no }} | RM: {{ pasien.pv_prn }}</span>
+        </div>
+        <div class="card-body">
+            <div class="row mb-3 bg-light p-3 rounded">
+                <div class="col-md-6">
+                    <strong>Nama Pasien:</strong> {{ pasien.nama }} <br>
+                    <strong>No. Kamar:</strong> {{ pasien.no_kamar }}
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <strong>Diagnosa Keperawatan:</strong><br>
+                    <span class="text-primary fw-bold">{{ sdki.kd_sdki }} - {{ sdki.nama }}</span>
+                </div>
+            </div>
+
+            <form action="{{ url_for('careplan.update_ncp') }}" method="POST" id="formEditNcp">
+                <input type="hidden" name="ncp_id" value="{{ ncp.id }}">
+                <input type="hidden" name="kd_kunjungan" value="{{ pasien.visit_no }}">
+                <input type="hidden" name="tipe" value="{{ pasien.tipe_kunjungan }}">
+                <input type="hidden" name="kd_sdki" value="{{ sdki.kd_sdki }}">
+                <input type="hidden" name="nama_diagnosa_hidden" value="{{ sdki.nama }}">
+
+                <div class="card mb-3 border-info">
+                    <div class="card-header bg-info text-white fw-bold">1. Tanda & Gejala (S & O)</div>
+                    <div class="card-body row">
+                        <div class="col-md-6">
+                            <h6>Data Subjektif (DS)</h6>
+                            <div style="max-height: 200px; overflow-y: auto;" class="border p-2 mb-2">
+                                {% for g in sdki.gejala_childs %}
+                                    {% if g.jenis == 'Data Subjektif' and g.is_deleted == 0 %}
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="ds_check[]" 
+                                               value="{{ g.gejala }}" id="ds_{{ g.id }}"
+                                               {% if g.gejala in saved_gejala %} checked {% endif %}>
+                                        <label class="form-check-label" for="ds_{{ g.id }}">{{ g.gejala }}</label>
+                                    </div>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                            <textarea name="ds_manual[]" class="form-control form-control-sm" placeholder="Tambahan DS manual (opsional)..."></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Data Objektif (DO)</h6>
+                            <div style="max-height: 200px; overflow-y: auto;" class="border p-2 mb-2">
+                                {% for g in sdki.gejala_childs %}
+                                    {% if g.jenis == 'Data Objektif' and g.is_deleted == 0 %}
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="do_check[]" 
+                                               value="{{ g.gejala }}" id="do_{{ g.id }}"
+                                               {% if g.gejala in saved_gejala %} checked {% endif %}>
+                                        <label class="form-check-label" for="do_{{ g.id }}">{{ g.gejala }}</label>
+                                    </div>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                            <textarea name="do_manual[]" class="form-control form-control-sm" placeholder="Tambahan DO manual (opsional)..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mb-3 border-success">
+                    <div class="card-header bg-success text-white fw-bold">2. Luaran Keperawatan (SLKI)</div>
+                    <div class="card-body">
+                        <div class="row">
+                            {% for l in sdki.slki_childs %}
+                                {% if l.is_deleted == 0 %}
+                                <div class="col-md-6 mb-2">
+                                    <div class="input-group input-group-sm">
+                                        <div class="input-group-text bg-light">
+                                            <input class="form-check-input mt-0" type="checkbox" name="slki_check[]" 
+                                                   value="{{ l.kd_slki }}" aria-label="Checkbox SLKI"
+                                                   {% if l.kd_slki in saved_slki %} checked {% endif %}>
+                                        </div>
+                                        <input type="hidden" name="slki_nama_{{ l.kd_slki }}" value="{{ l.nama }}">
+                                        <input type="hidden" name="slki_ekspektasi_{{ l.kd_slki }}" value="{{ l.ekspektasi }}">
+                                        
+                                        <span class="input-group-text flex-grow-1 text-start" style="font-size: 0.85rem;">
+                                            {{ l.nama }} ({{ l.ekspektasi }})
+                                        </span>
+                                        <span class="input-group-text">Waktu</span>
+                                        <input type="number" name="slki_waktu_{{ l.kd_slki }}" class="form-control text-center" 
+                                               style="max-width: 70px;" 
+                                               value="{{ saved_slki[l.kd_slki] if l.kd_slki in saved_slki else 24 }}">
+                                        <span class="input-group-text">Jam</span>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mb-3 border-primary">
+                    <div class="card-header bg-primary text-white fw-bold">3. Intervensi Keperawatan (SIKI & SAKI)</div>
+                    <div class="card-body">
+                        <div class="accordion" id="accordionSiki">
+                            {% for i in sdki.siki_childs %}
+                                {% if i.is_deleted == 0 %}
+                                <div class="accordion-item mb-2 border">
+                                    <h2 class="accordion-header" id="heading_{{ i.kd_siki }}">
+                                        <div class="d-flex align-items-center bg-light p-2">
+                                            <div class="form-check me-3 mb-0">
+                                                <input class="form-check-input siki-checkbox" type="checkbox" 
+                                                       name="siki_check[]" value="{{ i.kd_siki }}" 
+                                                       id="siki_{{ i.kd_siki }}"
+                                                       {% if i.kd_siki in saved_siki %} checked {% endif %}>
+                                                <input type="hidden" name="siki_nama_{{ i.kd_siki }}" value="{{ i.nama }}">
+                                                <label class="form-check-label fw-bold" for="siki_{{ i.kd_siki }}">
+                                                    {{ i.kd_siki }} - {{ i.nama }}
+                                                </label>
+                                            </div>
+                                            <button class="btn btn-sm btn-outline-secondary ms-auto" type="button" 
+                                                    data-bs-toggle="collapse" data-bs-target="#collapse_{{ i.kd_siki }}" 
+                                                    aria-expanded="true">
+                                                <i class="fas fa-chevron-down"></i> Lihat Aktivitas
+                                            </button>
+                                        </div>
+                                    </h2>
+                                    <div id="collapse_{{ i.kd_siki }}" class="accordion-collapse collapse show" 
+                                         aria-labelledby="heading_{{ i.kd_siki }}">
+                                        <div class="accordion-body py-2">
+                                            <div class="row">
+                                                {% for a in i.saki_childs %}
+                                                    {% if a.is_deleted == 0 %}
+                                                    <div class="col-md-6">
+                                                        <div class="form-check">
+                                                            <input class="form-check-input saki-checkbox" type="checkbox" 
+                                                                   name="saki_check_{{ i.kd_siki }}[]" 
+                                                                   value="{{ a.nama }}" 
+                                                                   id="saki_{{ a.id_saki }}"
+                                                                   data-parent-siki="siki_{{ i.kd_siki }}"
+                                                                   {% if a.nama in saved_saki %} checked {% endif %}>
+                                                            <label class="form-check-label" for="saki_{{ a.id_saki }}" style="font-size: 0.9rem;">
+                                                                <span class="badge bg-secondary">{{ a.kategori }}</span> {{ a.nama }}
+                                                            </label>
+                                                        </div>
+                                                    </div>
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between mt-4">
+                    <a href="{{ url_for('careplan.index', visit_no=pasien.visit_no, tipe=pasien.tipe_kunjungan) }}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i> Kembali
+                    </a>
+                    <button type="submit" class="btn btn-warning fw-bold">
+                        <i class="fas fa-save"></i> Perbarui Care Plan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // UX Logic: Jika Aktivitas (SAKI) dicentang, otomatis centang Intervensi (SIKI) induknya
+        const sakiCheckboxes = document.querySelectorAll('.saki-checkbox');
+        
+        sakiCheckboxes.forEach(function(checkbox) {
+            checkbox.addEventListener('change', function() {
+                if (this.checked) {
+                    const parentSikiId = this.getAttribute('data-parent-siki');
+                    const parentSikiCheckbox = document.getElementById(parentSikiId);
+                    if (parentSikiCheckbox && !parentSikiCheckbox.checked) {
+                        parentSikiCheckbox.checked = true;
+                    }
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}

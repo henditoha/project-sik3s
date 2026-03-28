@@ -1,0 +1,80 @@
+{% extends 'base_emr.html' %}
+{% block title %}List Evaluasi{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h5 class="fw-bold text-primary mb-0">Evaluasi & Perkembangan Pasien</h5>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-pencil-square me-2"></i>Pilih Diagnosa</h6>
+        {% for ncp in active_ncp %}
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <span class="badge bg-primary">{{ ncp.kd_sdki }}</span>
+                    {% if ncp.status == 'Closed' %}
+                        <span class="badge bg-secondary">Closed</span>
+                    {% else %}
+                        <span class="badge bg-success bg-opacity-10 text-success border border-success">Active</span>
+                    {% endif %}
+                </div>
+                <h6 class="fw-bold small">{{ ncp.nama_diagnosa }}</h6>
+                <hr class="my-2 opacity-25">
+                <a href="{{ url_for('careplan.form_evaluasi', ncp_id=ncp.id, tipe=request.args.get('tipe')) }}" 
+                   class="btn btn-sm btn-success w-100 fw-bold">
+                   <i class="bi bi-plus-circle me-1"></i> Input Evaluasi Shift
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="col-md-8">
+        <h6 class="fw-bold mb-3"><i class="bi bi-clock-history me-2"></i>Riwayat Evaluasi Per Shift</h6>
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="ps-3">Waktu</th>
+                                <th>Diagnosa</th>
+                                <th>SOAP</th>
+                                <th class="text-center">Skor SLKI</th>
+                                <th>Petugas</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {# Kita asumsikan ada data 'history_eval' yang dikirim dari backend #}
+                            {% for ev in history_eval %}
+                            <tr>
+                                <td class="ps-3">
+                                    <div class="fw-bold">{{ ev.tanggal.strftime('%d/%m/%y') }}</div>
+                                    <div class="text-muted small">{{ ev.jam.strftime('%H:%M') }}</div>
+                                </td>
+                                <td><span class="badge bg-light text-dark border">{{ ev.header.kd_sdki }}</span></td>
+                                <td>
+                                    <div class="text-truncate" style="max-width: 200px;" title="S: {{ev.subjektif}} O: {{ev.objektif}}">
+                                        <strong>A:</strong> {{ ev.asesmen }}
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-primary rounded-pill">{{ ev.skor }}</span>
+                                </td>
+                                <td><small>{{ ev.user_create }}</small></td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-5 text-muted">Belum ada riwayat evaluasi tercatat.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,450 @@
+{% extends "base_emr.html" %}
+
+{% block title %}
+    {% if mode == 'view' %}Lihat{% elif mode == 'edit' %}Edit{% else %}Input{% endif %} - {{ header.asm_db1_name }}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+    :root {
+        --primary-med: #0d6efd;
+        --secondary-med: #64748b;
+        --bg-light: #f1f5f9;
+        --border-color: #e2e8f0;
+        --card-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.02);
+    }
+
+    body { 
+        background-color: var(--bg-light); 
+        font-family: 'Inter', sans-serif; 
+        color: #1e293b;
+    }
+
+    /* --- STICKY HEADER --- */
+    .header-assessment {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        padding: 1rem 0;
+        border-bottom: 1px solid var(--border-color);
+        position: sticky;
+        top: 0;
+        z-index: 1020;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    }
+
+    .patient-mini-info {
+        font-size: 0.85rem;
+        padding: 4px 12px;
+        background: #eef2ff;
+        border-radius: 50px;
+        color: #4338ca;
+        font-weight: 600;
+        border: 1px solid #c7d2fe;
+    }
+
+    /* --- CARDS & SECTIONS --- */
+    .card-section {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 24px 30px;
+        margin-bottom: 24px;
+        box-shadow: var(--card-shadow);
+        border: 1px solid #e2e8f0;
+    }
+
+    .section-title {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 1.5rem;
+        padding-bottom: 0.75rem;
+        border-bottom: 2px solid #f1f5f9;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .section-title i { color: var(--primary-med); }
+
+    /* --- INPUTS & LABELS --- */
+    .q-item { margin-bottom: 1.5rem; }
+    
+    .q-label { 
+        font-size: 0.85rem; 
+        font-weight: 600; 
+        color: #334155; 
+        margin-bottom: 8px; 
+        display: block;
+    }
+
+    .input-custom { 
+        border-radius: 8px; 
+        border: 1px solid #cbd5e1; 
+        padding: 10px 14px; 
+        width: 100%; 
+        transition: all 0.2s ease; 
+        background-color: #fff;
+        font-size: 0.95rem;
+    }
+
+    .input-custom:focus { 
+        border-color: var(--primary-med); 
+        outline: none; 
+        box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15); 
+    }
+
+    .input-custom:disabled, .input-custom[readonly] {
+        background-color: #f8fafc;
+        color: #64748b;
+        cursor: not-allowed;
+        border-color: #e2e8f0;
+    }
+
+    /* --- RADIO & CHECKBOX STYLING --- */
+    .form-check-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    
+    .form-check-custom {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        padding: 12px 16px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.2s;
+        display: flex;
+        align-items: center;
+        position: relative;
+    }
+    
+    .form-check-custom:hover { 
+        background-color: #f8fafc; 
+        border-color: var(--primary-med); 
+    }
+    
+    /* Selector parent saat child checked */
+    .form-check-custom:has(.form-check-input:checked) {
+        background-color: #eff6ff;
+        border-color: var(--primary-med);
+        box-shadow: 0 2px 4px rgba(13, 110, 253, 0.1);
+    }
+
+    .form-check-input:checked + .form-check-label { 
+        font-weight: 600; 
+        color: var(--primary-med); 
+    }
+
+    /* --- SCORING VISUALS --- */
+    .scoring-wrapper {
+        background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+        border-radius: 16px;
+        padding: 24px;
+        border: 1px dashed #bfdbfe;
+        text-align: center;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .field-hasil-skor {
+        font-size: 3.5rem !important;
+        font-weight: 800 !important;
+        color: var(--primary-med) !important;
+        background: transparent !important;
+        border: none !important;
+        text-align: center;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 auto;
+        display: block;
+        width: 100%;
+        cursor: default;
+    }
+
+    .field-hasil-kategori {
+        font-size: 1.1rem !important;
+        font-weight: 700 !important;
+        padding: 10px 20px !important;
+        border-radius: 50px !important;
+        border: none !important;
+        color: white !important;
+        text-align: center;
+        display: inline-block;
+        margin-top: 10px;
+        background-color: var(--secondary-med);
+        min-width: 150px;
+        cursor: default;
+    }
+
+    /* --- BUTTONS --- */
+    .btn-action { padding: 10px 24px; font-weight: 600; border-radius: 8px; }
+    .btn-save {
+        background: var(--primary-med); border: none; color: white;
+        box-shadow: 0 4px 6px rgba(13, 110, 253, 0.2);
+    }
+    .btn-save:hover { background: #0b5ed7; transform: translateY(-1px); }
+</style>
+{% endblock %}
+
+{% block content %}
+<form action="{{ url_for('asesmen_db.save_pengkajian') }}" method="POST" id="formEntry">
+    
+    <input type="hidden" name="db1_code" value="{{ header.asm_db1_code }}">
+    <input type="hidden" name="kd_kunjungan" value="{{ pasien.kd_kunjungan }}">
+    {% if autonumber %}<input type="hidden" name="autonumber" value="{{ autonumber }}">{% endif %}
+
+    <div class="header-assessment">
+        <div class="container-fluid px-4">
+            <div class="row align-items-center">
+                <div class="col-md-5 text-end">
+                    <a href="{{ url_for('asesmen_db.emr_dashboard', kd_kunjungan=pasien.kd_kunjungan) }}" class="btn btn-light border btn-action me-2">Kembali</a>
+                    {% if mode != 'view' %}
+                    <button type="submit" class="btn btn-save btn-action">
+                        <i class="bi bi-save2-fill me-2"></i> Simpan Data
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+
+    <div class="container-fluid p-4" style="max-width: 1400px;">
+        <div class="row justify-content-center">
+            <div class="col-12">
+                
+                {% for item in form_structure %}
+                <div class="card-section">
+                    <div class="section-title">
+                        <i class="bi bi-journal-text"></i>
+                        <span>{{ item.section.asm_db2_name }}</span>
+                    </div>
+                    
+                    <div class="row g-4">
+                        {% for q_item in item.questions %}
+                        {% set q = q_item.data %}
+                        {% set current_val = answers.get(q.asm_db3_code, '') if answers else '' %}
+                        {% set input_status = 'disabled readonly' if mode == 'view' else '' %}
+                        {% set input_name = "q_" ~ item.section.asm_db2_code ~ "__" ~ q.asm_db3_code %}
+                        
+                        {# --- CONFIG SCORING VARIABLES (DIPERBAIKI) --- #}
+                        {# Hanya aktifkan mode scoring jika logic tersedia. Jika tidak, fallback ke mode teks biasa #}
+                        {% set is_scoring_active = (header.has_scoring == 1 and form_logic_config) %}
+                        {% set is_source = is_scoring_active and q.asm_db3_code in form_logic_config.calculation.source_fields_raw %}
+                        {% set is_target_total = is_scoring_active and q.asm_db3_code == form_logic_config.calculation.target_field_raw %}
+                        {% set is_target_cat = is_scoring_active and q.asm_db3_code == form_logic_config.category_rules.target_field_raw %}
+
+                        <div class="{{ 'col-md-6' if item.section.layout_mode == 2 else 'col-12' }}">
+                            
+                            {# --- A. AREA HASIL SKOR (TOTAL / KATEGORI) --- #}
+                            {% if is_target_total or is_target_cat %}
+                                <div class="scoring-wrapper">
+                                    <label class="q-label text-muted mb-0 text-uppercase">{{ q.asm_db3_name }}</label>
+                                    {% if is_target_total %}
+                                        <input type="text" name="{{ input_name }}" id="calc_total" 
+                                               class="field-hasil-skor" 
+                                               value="{{ current_val }}" readonly placeholder="0">
+                                    {% else %}
+                                        <input type="text" name="{{ input_name }}" id="calc_kategori" 
+                                               class="field-hasil-kategori" 
+                                               value="{{ current_val }}" readonly placeholder="-">
+                                    {% endif %}
+                                </div>
+
+                            {# --- B. AREA INPUT FORM REGULER --- #}
+                            {% else %}
+                                <div class="q-item">
+                                    <label class="q-label">{{ q.asm_db3_name }}</label>
+                                    
+                                    {# 1. SELECT (DROPDOWN) #}
+                                    {% if q.datatype == 'SELECT' and q_item.options %}
+                                        <select name="{{ input_name }}" 
+                                                class="form-select input-custom {{ 'hitung-trigger' if is_source }}" 
+                                                {{ input_status }}>
+                                            <option value="" selected disabled>-- Pilih --</option>
+                                            {% for opt in q_item.options %}
+                                                {# PENTING: Gunakan is_scoring_active konsisten. Jika config error, pakai value Nama agar data aman #}
+                                                {% set val_to_use = opt.asm_db5_value if (is_scoring_active and opt.asm_db5_value is not none) else opt.asm_db5_name %}
+                                                <option value="{{ val_to_use }}" {{ 'selected' if current_val|string == val_to_use|string }}>
+                                                    {{ opt.asm_db5_name }} {% if is_scoring_active %}(Skor: {{ opt.asm_db5_value }}){% endif %}
+                                                </option>
+                                            {% endfor %}
+                                        </select>
+
+                                    {# 2. RADIO BUTTON #}
+                                    {% elif q.datatype == 'RADIO' and q_item.options %}
+                                        <div class="form-check-group">
+                                            {% for opt in q_item.options %}
+                                                {% set val_to_use = opt.asm_db5_value if (is_scoring_active and opt.asm_db5_value is not none) else opt.asm_db5_name %}
+                                                <div class="form-check-custom">
+                                                    <input class="form-check-input {{ 'hitung-trigger' if is_source }} me-2" 
+                                                           type="radio" 
+                                                           name="{{ input_name }}" 
+                                                           id="{{ input_name }}_{{ loop.index }}" 
+                                                           value="{{ val_to_use }}"
+                                                           {{ 'checked' if current_val|string == val_to_use|string }}
+                                                           {{ input_status }}>
+                                                    <label class="form-check-label mb-0 w-100" for="{{ input_name }}_{{ loop.index }}">
+                                                        {{ opt.asm_db5_name }}
+                                                        {% if is_scoring_active and opt.asm_db5_value is not none %}
+                                                            <span class="badge bg-light text-dark border ms-1 float-end">{{ opt.asm_db5_value }}</span>
+                                                        {% endif %}
+                                                    </label>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+
+                                    {# 3. CHECKBOX (NEW SUPPORT) #}
+                                    {% elif q.datatype == 'CHECKBOX' and q_item.options %}
+                                        <div class="form-check-group">
+                                            {% for opt in q_item.options %}
+                                                {% set val_to_use = opt.asm_db5_value if (is_scoring_active and opt.asm_db5_value is not none) else opt.asm_db5_name %}
+                                                <div class="form-check-custom">
+                                                    <input class="form-check-input {{ 'hitung-trigger' if is_source }} me-2" 
+                                                           type="checkbox" 
+                                                           name="{{ input_name }}" 
+                                                           id="{{ input_name }}_{{ loop.index }}" 
+                                                           value="{{ val_to_use }}"
+                                                           {# Logic check: jika value ada di string current_val (misal comma separated) #}
+                                                           {{ 'checked' if current_val and val_to_use|string in current_val }}
+                                                           {{ input_status }}>
+                                                    <label class="form-check-label mb-0 w-100" for="{{ input_name }}_{{ loop.index }}">
+                                                        {{ opt.asm_db5_name }}
+                                                        {% if is_scoring_active and opt.asm_db5_value is not none %}
+                                                            <span class="badge bg-light text-dark border ms-1 float-end">{{ opt.asm_db5_value }}</span>
+                                                        {% endif %}
+                                                    </label>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+
+                                    {# 4. BOOLEAN #}
+                                    {% elif q.datatype == 'BOOLEAN' %}
+                                        <div class="btn-group w-100" role="group">
+                                            <input type="radio" class="btn-check" name="{{ input_name }}" id="{{ input_name }}_Y" value="Ya" {{ 'checked' if current_val == 'Ya' }} {{ input_status }}>
+                                            <label class="btn btn-outline-primary" for="{{ input_name }}_Y">Ya</label>
+
+                                            <input type="radio" class="btn-check" name="{{ input_name }}" id="{{ input_name }}_N" value="Tidak" {{ 'checked' if current_val == 'Tidak' }} {{ input_status }}>
+                                            <label class="btn btn-outline-danger" for="{{ input_name }}_N">Tidak</label>
+                                        </div>
+
+                                    {# 5. TEXT AREA #}
+                                    {% elif q.datatype == 'TEXT' %}
+                                        <textarea name="{{ input_name }}" class="input-custom" rows="3" placeholder="..." {{ input_status }}>{{ current_val }}</textarea>
+
+                                    {# 6. STANDARD INPUTS #}
+                                    {% else %}
+                                        <input type="{{ 'number' if q.datatype == 'NUMBER' else ('date' if q.datatype == 'DATE' else ('time' if q.datatype == 'TIME' else 'text')) }}" 
+                                               name="{{ input_name }}" 
+                                               class="input-custom {{ 'hitung-trigger' if is_source and q.datatype == 'NUMBER' }}" 
+                                               value="{{ current_val }}" 
+                                               {{ input_status }}>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+
+                {% if mode != 'view' %}
+                <div class="fixed-bottom bg-white border-top py-3 px-4 shadow-lg d-md-none">
+                    <button type="submit" class="btn btn-primary w-100 fw-bold rounded-pill">Simpan Data</button>
+                </div>
+                {% endif %}
+
+            </div>
+        </div>
+    </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Konfigurasi Skor dari Backend
+    const SCORING_CONFIG = {{ form_logic_config | tojson | safe if form_logic_config else 'null' }};
+
+    document.addEventListener("DOMContentLoaded", function() {
+        if (!SCORING_CONFIG) {
+            console.log("Mode Scoring Non-Aktif untuk dokumen ini.");
+            return;
+        }
+
+        const form = document.getElementById("formEntry");
+        const triggers = document.querySelectorAll('.hitung-trigger');
+        const totalEl = document.getElementById('calc_total');
+        const kategoriEl = document.getElementById('calc_kategori');
+
+        // Fungsi Perhitungan Utama (Logic Fixed)
+        function runCalculation() {
+            let total = 0;
+            
+            triggers.forEach(el => {
+                let val = 0;
+                
+                // Gunakan parseFloat untuk mendukung desimal, fallback 0
+                if (el.type === 'radio' || el.type === 'checkbox') {
+                    // PENTING: Hanya hitung jika dicentang
+                    if (el.checked) {
+                        val = parseFloat(el.value) || 0;
+                    }
+                } else {
+                    // Untuk Select atau Input Number biasa (ambil value langsung)
+                    val = parseFloat(el.value) || 0;
+                }
+                
+                total += val;
+            });
+
+            // Update Field Total Skor
+            if (totalEl) totalEl.value = total;
+
+            // Logic Penentuan Kategori (Rule Based)
+            if (kategoriEl && SCORING_CONFIG.category_rules && SCORING_CONFIG.category_rules.rules) {
+                // Cari rule yang range-nya mencakup total skor
+                const rule = SCORING_CONFIG.category_rules.rules.find(r => total >= r.min && total <= r.max);
+                
+                if (rule) {
+                    kategoriEl.value = rule.label;
+                    kategoriEl.style.backgroundColor = rule.color;
+                    kategoriEl.style.color = '#fff';
+                    // Efek visual glow sesuai warna
+                    kategoriEl.style.boxShadow = `0 4px 15px ${rule.color}66`;
+                } else {
+                    kategoriEl.value = "-";
+                    kategoriEl.style.backgroundColor = "#64748b";
+                    kategoriEl.style.boxShadow = "none";
+                }
+            }
+        }
+
+        // Pasang Event Listener ke semua elemen pemicu
+        triggers.forEach(el => {
+            el.addEventListener('change', runCalculation);
+            // Tambahan untuk input number agar real-time saat diketik
+            if(el.type === 'number' || el.type === 'text') {
+                el.addEventListener('input', runCalculation);
+            }
+        });
+        
+        // Jalankan sekali saat load (agar status edit/view langsung terhitung)
+        runCalculation();
+
+        // Loading indicator saat submit
+        form.addEventListener("submit", () => {
+            const btn = form.querySelector('button[type="submit"]');
+            if(btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyimpan...';
+            }
+        });
+    });
+</script>
+{% endblock %}

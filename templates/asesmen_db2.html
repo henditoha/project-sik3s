@@ -1,0 +1,659 @@
+{% extends "base.html" %}
+
+{% block title %}Form Builder - {{ header.asm_db1_name }}{% endblock %}
+
+{% block extra_css %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+    /* --- THEME COLORS --- */
+    :root {
+        --primary-hpii: #0d47a1; 
+        --primary-hover: #0a367a;
+        --bg-canvas: #f0f2f5;
+        --border-color: #e2e8f0;
+    }
+
+    body {
+        background-color: var(--bg-canvas);
+    }
+
+    /* --- HEADER STYLING --- */
+    .header-builder {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+        border-left: 5px solid var(--primary-hpii);
+        padding: 20px 24px;
+        margin-bottom: 30px;
+        position: sticky;
+        top: 80px; /* Adjust sesuai navbar */
+        z-index: 90;
+    }
+
+    .btn-save-structure {
+        background-color: var(--primary-hpii);
+        border: none;
+        padding: 10px 24px;
+        font-weight: 600;
+        color: white;
+        box-shadow: 0 4px 6px rgba(13, 71, 161, 0.2);
+        transition: all 0.3s ease;
+    }
+    .btn-save-structure:hover {
+        background-color: var(--primary-hover);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 12px rgba(13, 71, 161, 0.3);
+    }
+
+    /* --- SECTION CARD --- */
+    .section-card {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        border: 1px solid var(--border-color);
+        margin-bottom: 24px;
+        transition: box-shadow 0.2s;
+    }
+    .section-card:hover {
+        box-shadow: 0 8px 16px rgba(0,0,0,0.05);
+    }
+
+    .section-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid #f1f5f9;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: white;
+        border-radius: 12px 12px 0 0;
+    }
+
+    .section-title {
+        font-weight: 700;
+        color: var(--primary-hpii);
+        font-size: 1.05rem;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .drag-handle-section {
+        color: #94a3b8;
+        cursor: move;
+    }
+
+    /* --- SECTION BODY & GRID --- */
+    .section-body {
+        padding: 20px;
+        background-color: #f8fafc;
+        border-radius: 0 0 12px 12px;
+    }
+
+    .questions-container {
+        display: grid;
+        gap: 16px;
+        min-height: 80px;
+    }
+
+    .layout-1-col { grid-template-columns: 1fr; }
+    .layout-2-col { grid-template-columns: 1fr 1fr; position: relative; }
+    
+    /* Garis pemisah visual untuk 2 kolom */
+    .layout-2-col::before {
+        content: '';
+        position: absolute; left: 50%; top: 0; bottom: 0;
+        border-left: 1px dashed #cbd5e1;
+        transform: translateX(-50%);
+        pointer-events: none;
+    }
+
+    @media (max-width: 768px) {
+        .layout-2-col { grid-template-columns: 1fr !important; }
+        .layout-2-col::before { display: none; }
+    }
+
+    /* --- QUESTION ITEM --- */
+    .question-item {
+        background: white;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 16px;
+        position: relative;
+        transition: all 0.2s;
+        border-left: 3px solid transparent;
+    }
+    .question-item:hover {
+        border-color: #cbd5e1;
+        border-left-color: var(--primary-hpii);
+        box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+    }
+
+    .q-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 12px;
+    }
+
+    .q-label {
+        font-weight: 600;
+        color: #334155;
+        font-size: 0.95rem;
+    }
+    
+    .q-number {
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #94a3b8;
+        margin-right: 8px;
+        min-width: 20px;
+    }
+
+    /* Input Preview (Visual Only) */
+    .input-preview {
+        background-color: #f1f5f9;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        padding: 10px 12px;
+        width: 100%;
+        color: #94a3b8;
+        font-size: 0.9rem;
+        pointer-events: none;
+    }
+
+    /* Buttons */
+    .btn-icon-action {
+        width: 32px; height: 32px;
+        display: flex; align-items: center; justify-content: center;
+        border-radius: 6px; color: #64748b; border: none; background: transparent;
+        transition: all 0.2s;
+    }
+    .btn-icon-action:hover { background-color: #f1f5f9; color: var(--primary-hpii); }
+    .btn-icon-action.delete:hover { color: #ef4444; background-color: #fef2f2; }
+
+    .btn-options-badge {
+        font-size: 0.75rem; background-color: #eff6ff; color: var(--primary-hpii);
+        padding: 4px 10px; border-radius: 20px; border: 1px solid #bfdbfe; 
+        cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn-options-badge:hover { background-color: #dbeafe; }
+
+    .sortable-ghost {
+        background-color: #e3f2fd;
+        border: 2px dashed var(--primary-hpii);
+        opacity: 0.7;
+    }
+
+    /* Autocomplete Box Style */
+    .suggestions-box {
+        position: absolute; width: 100%; max-height: 200px; overflow-y: auto;
+        background: white; border: 1px solid #cbd5e1; border-top: none; z-index: 1050;
+        border-radius: 0 0 8px 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); display: none;
+    }
+    .suggestion-item { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+    .suggestion-item:hover { background-color: #f8fafc; color: var(--primary-hpii); }
+
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid pb-5">
+    
+    <div class="header-builder d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="fw-bold mb-1" style="color: #1e293b;">Form Builder Mode</h4>
+            <p class="text-muted mb-0 small">Dokumen: <strong class="text-dark">{{ header.asm_db1_name }}</strong></p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('asesmen_db.index_db1') }}" class="btn btn-light border fw-bold text-muted">
+                <i class="bi bi-arrow-left"></i> Kembali
+            </a>
+            <a href="{{ url_for('score.index', asm_db1_code=header.asm_db1_code) }}" class="btn btn-light border fw-bold text-primary">
+                <i class="bi bi-calculator"></i> Logic & Scoring
+            </a>
+            <button onclick="saveFullStructure()" class="btn btn-save-structure rounded-3">
+                <i class="bi bi-floppy2-fill me-2"></i> SIMPAN STRUKTUR LAYOUT
+            </button>
+        </div>
+    </div>
+
+    <div id="sections-list">
+        {% for group in builder_data %}
+        <div class="section-item" data-id="{{ group.section.asm_db2_code }}" data-layout="{{ group.section.layout_mode }}">
+            
+            <div class="section-card">
+                <div class="section-header">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-grid-3x2-gap-fill drag-handle-section me-3 fs-5"></i>
+                        <h5 class="section-title">
+                            {{ group.section.asm_db2_name }}
+                            <button class="btn btn-link p-0 ms-2 text-muted" 
+                                    onclick="openEditSectionModal('{{ header.asm_db1_code }}', '{{ group.section.asm_db2_code }}', '{{ group.section.asm_db2_name }}')"
+                                    title="Edit Nama Section">
+                                <i class="bi bi-pencil-square" style="font-size: 0.9rem;"></i>
+                            </button>
+                        </h5>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button class="btn btn-sm btn-outline-secondary" onclick="toggleSplit(this, '{{ group.section.asm_db2_code }}')">
+                            {% if group.section.layout_mode == 2 %}
+                                <i class="bi bi-layout-sidebar-inset-reverse"></i> Gabung
+                            {% else %}
+                                <i class="bi bi-layout-split"></i> Split
+                            {% endif %}
+                        </button>
+                        
+                        <div class="vr mx-1 text-muted"></div>
+                        
+                        <button class="btn btn-sm btn-outline-primary fw-bold" 
+                                onclick="openAddQuestionModal('{{ group.section.asm_db2_code }}', '{{ header.asm_db1_code }}', '{{ group.section.asm_db2_name }}')">
+                            <i class="bi bi-plus-lg"></i> Item
+                        </button>
+
+                        <form action="{{ url_for('asesmen_db.delete_db2') }}" method="POST" onsubmit="return confirm('Hapus section ini beserta isinya?')" class="d-inline">
+                            <input type="hidden" name="code1" value="{{ header.asm_db1_code }}">
+                            <input type="hidden" name="code2" value="{{ group.section.asm_db2_code }}">
+                            <button class="btn btn-icon-action delete ms-1"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="section-body">
+                    <div id="q_container_{{ group.section.asm_db2_code }}" 
+                         class="questions-list questions-container {{ 'layout-2-col' if group.section.layout_mode == 2 else 'layout-1-col' }}">
+                        
+                        {% for q in group.questions %}
+                        <div class="question-item" data-id="{{ q.asm_db3_code }}">
+                            <div class="q-header">
+                                <div class="d-flex align-items-start">
+                                    <i class="bi bi-grip-vertical text-muted me-2" style="cursor: move;"></i>
+                                    <div>
+                                        <div class="d-flex align-items-center flex-wrap gap-2">
+                                            <span class="q-number">#{{ loop.index }}</span>
+                                            <button class="btn-options-badge">{{ q.asm_db3_code }}</button>
+                                            <span class="q-label mb-0">{{ q.asm_db3_name }}</span>
+                                            
+                                            <button class="btn-options-badge" onclick="openManageOptions('{{ q.asm_db3_code }}', '{{ q.asm_db3_name }}')">
+                                                <i class="bi bi-list-ul"></i> Opsi
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <button class="btn-icon-action" 
+                                            onclick="openEditQuestionModal('{{ header.asm_db1_code }}', '{{ group.section.asm_db2_code }}', '{{ q.asm_db3_code }}', '{{ q.asm_db3_name }}', '{{ q.datatype }}')">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    
+                                    <form action="{{ url_for('asesmen_db.delete_db3') }}" method="POST" class="d-inline">
+                                        <input type="hidden" name="db1_origin" value="{{ header.asm_db1_code }}">
+                                        <input type="hidden" name="code2" value="{{ group.section.asm_db2_code }}">
+                                        <input type="hidden" name="code3" value="{{ q.asm_db3_code }}">
+                                        <button class="btn-icon-action delete"><i class="bi bi-x-lg"></i></button>
+                                    </form>
+                                </div>
+                            </div>
+                            
+                            <div class="q-content">
+                                {% if q.datatype == 'TEXT' %}
+                                    <div class="input-preview" style="height: 60px;">Area Teks Panjang...</div>
+                                {% elif q.datatype == 'BOOLEAN' %}
+                                    <div class="d-flex gap-2">
+                                        <div class="input-preview w-50 text-center">Ya</div>
+                                        <div class="input-preview w-50 text-center">Tidak</div>
+                                    </div>
+                                {% elif q.datatype == 'DATE' %}
+                                    <div class="input-preview"><i class="bi bi-calendar"></i> DD/MM/YYYY</div>
+                                {% else %}
+                                    <div class="input-preview">Input Text / Pilihan...</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    {% if not group.questions %}
+                        <div class="text-center py-4 border border-dashed rounded bg-white mt-2">
+                            <small class="text-muted">Belum ada pertanyaan. Drag item ke sini.</small>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        
+        <div class="text-center pt-3 pb-5">
+            <button class="btn btn-outline-secondary w-100 py-3 rounded-3 border-dashed" onclick="openAddSectionModal()">
+                <i class="bi bi-plus-circle me-2"></i> Tambah Section Baru
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="manageOptionsModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-bottom-0 px-4 pt-4">
+                <div>
+                    <h5 class="modal-title fw-bold">Kelola Pilihan Jawaban</h5>
+                    <small class="text-muted">Pertanyaan: <strong id="optModalTitle" class="text-primary"></strong></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body px-4">
+                <input type="hidden" id="currentQId">
+                
+                <div class="position-relative mb-4">
+                    <label class="form-label small fw-bold text-muted">CARI / TAMBAH OPSI</label>
+                    
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+                        <input type="text" id="optionInput" class="form-control form-control-lg border-start-0" 
+                               placeholder="Jawaban (misal: Nyeri)..." autocomplete="off">
+                        
+                        <input type="number" id="optionScore" class="form-control form-control-lg" 
+                               placeholder="Skor" style="max-width: 100px;" value="0">
+                        
+                        <button class="btn btn-primary px-4 fw-bold" onclick="addNewOption()">
+                            <i class="bi bi-plus-lg"></i>
+                        </button>
+                    </div>
+                    
+                    <div id="suggestionsBox" class="suggestions-box"></div>
+                    <div class="form-text text-muted small">
+                        *Masukkan teks jawaban dan nilai skor (opsional) untuk keperluan scoring sistem.
+                    </div>
+                </div>
+
+                <label class="form-label small fw-bold text-muted mb-2">OPSI TERPILIH</label>
+                <div class="card bg-light border-0">
+                    <div class="card-body p-0">
+                        <ul class="list-group list-group-flush rounded-3" id="currentOptionsList"></ul>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top-0 px-4 pb-4"><button type="button" class="btn btn-light w-100 fw-bold" data-bs-dismiss="modal">Selesai</button></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addSectionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 pt-4 px-4"><h5 class="fw-bold">Tambah Section</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form action="{{ url_for('asesmen_db.add_db2') }}" method="POST">
+                <div class="modal-body px-4">
+                    <input type="hidden" name="code1" value="{{ header.asm_db1_code }}">
+                    <div class="mb-3"><label class="small fw-bold text-muted">KODE SECTION</label><input type="text" name="code2" class="form-control" required></div>
+                    <div class="mb-3"><label class="small fw-bold text-muted">NAMA SECTION</label><input type="text" name="name" class="form-control" required></div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4"><button class="btn btn-success w-100">Simpan</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addQuestionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 pt-4 px-4"><h5 class="fw-bold">Tambah Item</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form action="{{ url_for('asesmen_db.add_db3') }}" method="POST">
+                <div class="modal-body px-4">
+                    <input type="hidden" name="db1_origin" value="{{ header.asm_db1_code }}">
+                    <input type="hidden" name="code2" id="modalSectionId">
+                    <div class="row g-2 mb-3">
+                        <div class="col-4"><label class="small fw-bold text-muted">ID</label><input type="text" name="code3" class="form-control" required></div>
+                        <div class="col-8"><label class="small fw-bold text-muted">TIPE</label>
+                            <select name="datatype" class="form-select">
+                                <option value="STRING">Text Singkat</option>
+                                <option value="SELECT">Drop Down</option>
+                                <option value="RADIO">Radio button</option>
+                                <option value="TEXT">Text Area</option>
+                                <option value="BOOLEAN">Ya/Tidak</option>
+                                <option value="NUMBER">Angka</option>
+                                <option value="DATE">Tanggal</option>
+                                <option value="TIME">Jam</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3"><label class="small fw-bold text-muted">PERTANYAAN</label><textarea name="name" class="form-control" required></textarea></div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4"><button class="btn btn-primary w-100">Simpan</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editSectionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 pt-4 px-4"><h5 class="fw-bold text-warning">Edit Section</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form action="{{ url_for('asesmen_db.edit_db2') }}" method="POST">
+                <div class="modal-body px-4">
+                    <input type="hidden" name="code1" id="editSecCode1">
+                    <input type="hidden" name="code2" id="editSecCode2">
+                    <div class="mb-3"><label class="small fw-bold text-muted">NAMA BARU</label><input type="text" name="name" id="editSecName" class="form-control form-control-lg" required></div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4"><button class="btn btn-warning w-100 fw-bold">Update</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editQuestionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 pt-4 px-4"><h5 class="fw-bold text-warning">Edit Pertanyaan</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form action="{{ url_for('asesmen_db.edit_db3') }}" method="POST">
+                <div class="modal-body px-4">
+                    <input type="hidden" name="db1_origin" id="editQDb1">
+                    <input type="hidden" name="code2" id="editQCode2">
+                    <input type="hidden" name="code3" id="editQCode3">
+                    <div class="row g-2 mb-3">
+                        <div class="col-4"><label class="small fw-bold text-muted">ID</label><input type="text" id="editQCodeDisplay" class="form-control bg-light" disabled></div>
+                        <div class="col-8"><label class="small fw-bold text-muted">TIPE</label>
+                            <select name="datatype" id="editQDatatype" class="form-select">
+                                <option value="STRING">Text Singkat</option>
+                                <option value="SELECT">Drop Down</option>
+                                <option value="RADIO">Radio button</option>
+                                <option value="TEXT">Text Area</option>
+                                <option value="BOOLEAN">Ya/Tidak</option>
+                                <option value="NUMBER">Angka</option>
+                                <option value="DATE">Tanggal</option>
+                                <option value="TIME">Jam</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3"><label class="small fw-bold text-muted">PERTANYAAN</label><textarea name="name" id="editQName" class="form-control" rows="2" required></textarea></div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4"><button class="btn btn-warning w-100 fw-bold">Update</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // --- INIT SORTABLE (DRAG & DROP) ---
+    new Sortable(document.getElementById('sections-list'), { animation: 150, handle: '.drag-handle-section', ghostClass: 'sortable-ghost' });
+    document.querySelectorAll('.questions-list').forEach(el => new Sortable(el, { group: 'shared', animation: 150, handle: '.question-item', ghostClass: 'sortable-ghost' }));
+
+    // --- MODAL TRIGGERS ---
+    function openAddSectionModal() { new bootstrap.Modal(document.getElementById('addSectionModal')).show(); }
+    
+    function openAddQuestionModal(secId, db1, secName) {
+        document.getElementById('modalSectionId').value = secId;
+        new bootstrap.Modal(document.getElementById('addQuestionModal')).show();
+    }
+
+    // FUNGSI EDIT SECTION
+    function openEditSectionModal(code1, code2, name) {
+        document.getElementById('editSecCode1').value = code1;
+        document.getElementById('editSecCode2').value = code2;
+        document.getElementById('editSecName').value = name;
+        new bootstrap.Modal(document.getElementById('editSectionModal')).show();
+    }
+
+    // FUNGSI EDIT PERTANYAAN
+    function openEditQuestionModal(db1, code2, code3, name, datatype) {
+        document.getElementById('editQDb1').value = db1;
+        document.getElementById('editQCode2').value = code2;
+        document.getElementById('editQCode3').value = code3;
+        document.getElementById('editQCodeDisplay').value = code3;
+        document.getElementById('editQName').value = name;
+        document.getElementById('editQDatatype').value = datatype;
+        new bootstrap.Modal(document.getElementById('editQuestionModal')).show();
+    }
+
+    // --- LOGIC MANAJEMEN OPSI (AUTOCOMPLETE & SCORE) ---
+    const optionInput = document.getElementById('optionInput');
+    const optionScore = document.getElementById('optionScore');
+    const suggestionsBox = document.getElementById('suggestionsBox');
+    
+    function openManageOptions(qId, qName) {
+        document.getElementById('currentQId').value = qId;
+        document.getElementById('optModalTitle').innerText = qName;
+        optionInput.value = ''; 
+        optionScore.value = '0'; // Reset score
+        suggestionsBox.style.display = 'none';
+        
+        loadOptions(qId);
+        new bootstrap.Modal(document.getElementById('manageOptionsModal')).show();
+    }
+
+    function loadOptions(qId) {
+        const list = document.getElementById('currentOptionsList');
+        list.innerHTML = '<li class="list-group-item text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div></li>';
+        
+        fetch(`/api/get_options/${qId}`).then(r=>r.json()).then(data=>{
+            list.innerHTML = '';
+            if(data.length===0) list.innerHTML='<li class="list-group-item text-center text-muted fst-italic py-3">Belum ada opsi.</li>';
+            
+            data.forEach(item => {
+                // Tampilkan Badge Skor jika nilai tidak 0
+                let scoreBadge = (item.value && item.value != 0) ? 
+                    `<span class="badge bg-secondary rounded-pill ms-2">Skor: ${item.value}</span>` : '';
+                
+                // Gunakan petik ('') pada ID karena asm_db4_code sekarang VARCHAR
+                list.innerHTML += `
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="fw-medium">${item.text}</span>
+                            ${scoreBadge}
+                        </div>
+                        <button class="btn btn-sm btn-light text-danger border-0" onclick="removeOption('${qId}', '${item.urutan}')">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </li>`;
+            });
+        });
+    }
+
+    // Event Listener untuk Autocomplete (Live Search)
+    optionInput.addEventListener('input', function() {
+        if(this.value.length < 2) { suggestionsBox.style.display='none'; return; }
+        
+        fetch(`/api/search_master_options?q=${this.value}`).then(r=>r.json()).then(data=>{
+            if(data.length > 0) {
+                suggestionsBox.innerHTML = '';
+                data.forEach(i => {
+                    suggestionsBox.innerHTML += `<div class="suggestion-item" onclick="selectSuggestion('${i.text}')">${i.text}</div>`;
+                });
+                suggestionsBox.style.display = 'block';
+            } else {
+                suggestionsBox.style.display = 'none';
+            }
+        });
+    });
+
+    function selectSuggestion(txt) { 
+        optionInput.value = txt; 
+        suggestionsBox.style.display = 'none'; 
+    }
+    
+    function addNewOption() {
+        const qId = document.getElementById('currentQId').value;
+        const txt = optionInput.value.trim();
+        const score = optionScore.value; // Ambil nilai skor
+        
+        if(!txt) return Swal.fire('Error', 'Teks jawaban tidak boleh kosong', 'warning');
+        
+        // Kirim text_val DAN score_val ke API
+        fetch('/api/add_option_to_question', {
+            method:'POST', 
+            headers:{'Content-Type':'application/json'}, 
+            body:JSON.stringify({
+                question_id: qId, 
+                text_val: txt,
+                score_val: score 
+            })
+        })
+        .then(r=>r.json()).then(d=>{ 
+            if(d.status==='success') { 
+                optionInput.value=''; 
+                optionScore.value='0';
+                loadOptions(qId); 
+                suggestionsBox.style.display='none';
+            } else {
+                Swal.fire('Error', d.message, 'error');
+            }
+        });
+    }
+
+    function removeOption(qId, ur) {
+        // ur dikirim sebagai string karena asm_db4_code adalah VARCHAR
+        fetch('/api/remove_option', {
+            method:'POST', 
+            headers:{'Content-Type':'application/json'}, 
+            body:JSON.stringify({question_id:qId, urutan:ur})
+        })
+        .then(r=>r.json()).then(d=>{ 
+            if(d.status==='success') loadOptions(qId); 
+        });
+    }
+
+    // --- LOGIC LAYOUT (SPLIT/GABUNG) ---
+    function toggleSplit(btn, id) {
+        const el = document.getElementById('q_container_'+id);
+        const isTwo = el.classList.contains('layout-2-col');
+        
+        el.className = `questions-list questions-container ${isTwo?'layout-1-col':'layout-2-col'}`;
+        btn.closest('.section-item').setAttribute('data-layout', isTwo?'1':'2');
+        btn.innerHTML = isTwo ? '<i class="bi bi-layout-split"></i> Split' : '<i class="bi bi-layout-sidebar-inset-reverse"></i> Gabung';
+    }
+
+    // --- SIMPAN STRUKTUR LENGKAP ---
+    function saveFullStructure() {
+        Swal.fire({title:'Menyimpan...', didOpen:()=>Swal.showLoading()});
+        let st=[];
+        
+        document.querySelectorAll('.section-item').forEach((s, i) => {
+            let qs=[]; 
+            s.querySelectorAll('.question-item').forEach((q, qi) => {
+                qs.push({id:q.getAttribute('data-id'), index:qi+1});
+            });
+            st.push({
+                id:s.getAttribute('data-id'), 
+                layout:s.getAttribute('data-layout'), 
+                index:i+1, 
+                questions:qs
+            });
+        });
+
+        fetch('/api/save_structure', {
+            method:'POST', 
+            headers:{'Content-Type':'application/json'}, 
+            body:JSON.stringify({structure:st})
+        })
+        .then(r=>r.json()).then(d=>{
+            if(d.status==='success') Swal.fire({icon:'success', title:'Tersimpan!', timer:1000, showConfirmButton:false});
+            else Swal.fire('Error', d.message, 'error');
+        });
+    }
+</script>
+{% endblock %}

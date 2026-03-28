@@ -1,0 +1,156 @@
+{% extends 'base_emr.html' %}
+{% block title %}Riwayat Implementasi{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h5 class="fw-bold text-primary mb-0">List Implementasi</h5>
+        <small class="text-muted">Daftar tindakan keperawatan (Rencana & Riwayat)</small>
+    </div>
+    
+    <button class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNewImpl">
+        <i class="bi bi-plus-lg me-2"></i>Buat Implementasi Baru
+    </button>
+</div>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light text-secondary small text-uppercase">
+                    <tr>
+                        <th class="ps-4" width="20%">Waktu Tindakan</th>
+                        <th width="25%">Diagnosa Keperawatan</th>
+                        <th width="35%">Aktivitas</th>
+                        <th class="text-center" width="10%">Status</th>
+                        <th class="pe-4 text-end" width="10%">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in impl_list %}
+                    <tr class="{{ 'bg-light text-muted' if item.status == 'draft' else '' }}">
+                        <td class="ps-4">
+                            {% if item.status == 'final' and item.tgl_aktivitas %}
+                                <div class="fw-bold text-dark">
+                                    {{ item.tgl_aktivitas.strftime('%d/%m/%Y') }}
+                                </div>
+                                <small class="text-muted">
+                                    <i class="bi bi-clock me-1"></i>{{ item.tgl_aktivitas.strftime('%H:%M') }} WIB
+                                </small>
+                            {% else %}
+                                <span class="badge bg-secondary opacity-50">- Belum -</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-primary border border-primary mb-1">
+                                {{ item.header.kd_sdki }}
+                            </span>
+                            <div class="small fw-bold text-dark text-truncate" style="max-width: 250px;" title="{{ item.header.nama_diagnosa }}">
+                                {{ item.header.nama_diagnosa }}
+                            </div>
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-start">
+                                {% if item.status == 'final' %}
+                                    <i class="bi bi-check-circle-fill text-success mt-1 me-2"></i>
+                                {% else %}
+                                    <i class="bi bi-circle text-muted mt-1 me-2"></i>
+                                {% endif %}
+                                <span>{{ item.nama_aktivitas }}</span>
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            {% if item.status == 'final' %}
+                                <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3">
+                                    Final
+                                </span>
+                            {% else %}
+                                <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill px-3 border border-warning">
+                                    Draft
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end pe-4">
+                            {% if item.status == 'draft' %}
+                                {# TOMBOL KERJAKAN (UPDATE DRAFT -> FINAL) #}
+                                <a href="{{ url_for('careplan.implementasi_finish', id_saki=item.id_saki, visit_no=pasien.visit_no, tipe=request.args.get('tipe')) }}" 
+                                   class="btn btn-sm btn-outline-success fw-bold"
+                                   title="Tandai Sudah Dikerjakan">
+                                    <i class="bi bi-check-lg me-1"></i>Kerjakan
+                                </a>
+                            {% else %}
+                                {# TOMBOL ULANGI (BUAT BARIS BARU) #}
+                                <a href="{{ url_for('careplan.implementasi_repeat', id_saki=item.id_saki, visit_no=pasien.visit_no, tipe=request.args.get('tipe')) }}" 
+                                   class="btn btn-sm btn-outline-primary fw-bold"
+                                   onclick="return confirm('Kerjakan lagi aktivitas ini? (Akan membuat baris baru dengan waktu sekarang)')"
+                                   title="Lakukan Lagi (Baris Baru)">
+                                    <i class="bi bi-arrow-repeat me-1"></i>Ulangi
+                                </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center py-5 text-muted">
+                            <div class="mb-2"><i class="bi bi-clipboard-x fs-1 opacity-25"></i></div>
+                            <p class="mb-0 small">Belum ada data rencana maupun implementasi.</p>
+                            <button class="btn btn-sm btn-outline-primary mt-2" data-bs-toggle="modal" data-bs-target="#modalNewImpl">
+                                Mulai Implementasi Baru
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{# --- MODAL PILIH DIAGNOSA UNTUK IMPLEMENTASI --- #}
+<div class="modal fade" id="modalNewImpl" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-primary text-white">
+                <h6 class="modal-title fw-bold"><i class="bi bi-journal-plus me-2"></i>Pilih Rencana (SIKI)</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">Pilih diagnosa keperawatan yang akan diimplementasikan:</p>
+                
+                {% if active_ncp %}
+                    <div class="list-group">
+                        {% for ncp in active_ncp %}
+                        <a href="javascript:void(0)" onclick="goToImpl('{{ ncp.id }}')" 
+                           class="list-group-item list-group-item-action d-flex align-items-center justify-content-between p-3">
+                            <div>
+                                <span class="badge bg-primary mb-1">{{ ncp.kd_sdki }}</span>
+                                <div class="fw-bold text-dark">{{ ncp.nama_diagnosa }}</div>
+                            </div>
+                            <i class="bi bi-chevron-right text-muted"></i>
+                        </a>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="bi bi-exclamation-circle text-warning fs-1"></i>
+                        <p class="text-muted mt-2">Belum ada Care Plan (Diagnosa) yang dibuat.</p>
+                        <a href="{{ url_for('careplan.form_new', visit_no=pasien.visit_no, tipe=request.args.get('tipe')) }}" class="btn btn-sm btn-outline-primary">
+                            Buat Care Plan Dulu
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function goToImpl(ncpId) {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tipe = urlParams.get('tipe') || '';
+        window.location.href = `/careplan/${ncpId}/implementasi?tipe=${tipe}`;
+    }
+</script>
+{% endblock %}

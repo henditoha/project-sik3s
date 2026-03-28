@@ -1,0 +1,194 @@
+{% extends "base_emr.html" %}
+
+{% block title %}Daftar Asuhan Keperawatan (NCP){% endblock %}
+
+{% block extra_css %}
+<style>
+    .ncp-card {
+        border: none;
+        border-radius: 12px;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+        transition: transform 0.2s;
+    }
+    .ncp-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    }
+    .status-badge {
+        font-size: 0.75rem;
+        padding: 5px 10px;
+        border-radius: 20px;
+        font-weight: 600;
+    }
+    .bg-draft { background-color: #fff7ed; color: #c2410c; border: 1px solid #ffedd5; }
+    .bg-final { background-color: #f0fdf4; color: #15803d; border: 1px solid #dcfce7; }
+    
+    /* Header Pasien Sticky */
+    .patient-header-sticky {
+        position: sticky; top: 73px; z-index: 1020;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid #e2e8f0;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        margin-left: -1.5rem; margin-right: -1.5rem;
+        padding: 1rem 1.5rem;
+        margin-bottom: 2rem;
+    }
+    .patient-pill {
+        background: #f1f5f9; border: 1px solid #cbd5e1;
+        padding: 4px 12px; border-radius: 20px;
+        font-size: 0.85rem; font-weight: 600; color: #475569;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 pb-5">
+    
+    {# --- HEADER STICKY (INFO PASIEN) --- #}
+    {% if pasien %}
+    <div class="patient-header-sticky rounded-bottom-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="bg-primary text-white p-3 rounded-3 shadow-sm">
+                    <i class="bi bi-journal-medical fs-4"></i>
+                </div>
+                <div>
+                    <h5 class="fw-bold mb-1">Asuhan Keperawatan (NCP)</h5>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="patient-pill"><i class="bi bi-person me-1"></i> {{ pasien.nama_pasien }}</span>
+                        <span class="patient-pill"><i class="bi bi-card-text me-1"></i> {{ pasien.no_rm }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                {# Link Kembali dengan Parameter Tipe #}
+                <a href="{{ url_for('asesmen_db.emr_dashboard', kd_kunjungan=pasien.kd_kunjungan, tipe=request.args.get('tipe')) }}" 
+                   class="btn btn-light border fw-bold">
+                    <i class="bi bi-arrow-left me-1"></i> Kembali
+                </a>
+                
+                {# Tombol Tambah Baru (Opsional, jika ada fitur manual) #}
+                <a href="{{ url_for('ncp.create', visit_no=pasien.kd_kunjungan, tipe=request.args.get('tipe')) }}" 
+                   class="btn btn-primary fw-bold shadow-sm">
+                    <i class="bi bi-plus-lg me-1"></i> Buat Baru
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="row justify-content-center">
+        <div class="col-12">
+            
+            {% if not ncp_list %}
+            <div class="text-center py-5">
+                <img src="https://cdn-icons-png.flaticon.com/512/7486/7486744.png" width="80" class="opacity-25 mb-3">
+                <h5 class="text-muted fw-bold">Belum ada data asuhan keperawatan</h5>
+                <p class="text-secondary small">Klik tombol "Buat Baru" atau gunakan fitur "Generate AI" di sidebar.</p>
+            </div>
+            {% else %}
+            
+            <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                <div class="card-header bg-white py-3 px-4">
+                    <h6 class="mb-0 fw-bold text-primary"><i class="bi bi-list-task me-2"></i>Riwayat Diagnosa & Intervensi</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="ps-4 py-3 text-secondary small text-uppercase">Waktu Input</th>
+                                <th class="py-3 text-secondary small text-uppercase">Diagnosa (SDKI)</th>
+                                <th class="py-3 text-secondary small text-uppercase">Rencana (SIKI)</th>
+                                <th class="py-3 text-secondary small text-uppercase">Status</th>
+                                <th class="text-end pe-4 py-3 text-secondary small text-uppercase" style="width: 150px;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ncp in ncp_list %}
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="fw-bold text-dark">{{ ncp.tgl_input.strftime('%d/%m/%Y') }}</div>
+                                    <small class="text-muted">{{ ncp.tgl_input.strftime('%H:%M') }} WIB</small>
+                                </td>
+                                <td>
+                                    <span class="fw-bold text-dark">{{ ncp.nama_diagnosa }}</span>
+                                    <div class="small text-muted text-truncate" style="max-width: 250px;">
+                                        {{ ncp.kode_diagnosa }}
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="text-truncate" style="max-width: 300px;">
+                                        {{ ncp.rencana_intervensi or '-' }}
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if ncp.status == 'Final' %}
+                                        <span class="status-badge bg-final">
+                                            <i class="bi bi-check-circle-fill me-1"></i> Final
+                                        </span>
+                                    {% else %}
+                                        <span class="status-badge bg-draft">
+                                            <i class="bi bi-pencil-square me-1"></i> Draft
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end pe-4">
+                                    {# TOMBOL AKSI DENGAN PARAMETER TIPE #}
+                                    <div class="btn-group">
+                                        <a href="{{ url_for('ncp.detail', id=ncp.id, visit_no=ncp.kd_kunjungan, tipe=request.args.get('tipe')) }}" 
+                                           class="btn btn-sm btn-light text-primary border" title="Lihat Detail">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        
+                                        {% if ncp.status != 'Final' %}
+                                        <a href="{{ url_for('ncp.edit', id=ncp.id, visit_no=ncp.kd_kunjungan, tipe=request.args.get('tipe')) }}" 
+                                           class="btn btn-sm btn-light text-warning border" title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        <button class="btn btn-sm btn-light text-danger border" 
+                                                onclick="confirmDelete('{{ ncp.id }}', '{{ ncp.kd_kunjungan }}')" title="Hapus">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+            
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    function confirmDelete(id, visitNo) {
+        // Ambil parameter tipe dari URL saat ini
+        const urlParams = new URLSearchParams(window.location.search);
+        const tipe = urlParams.get('tipe') || 'O';
+
+        Swal.fire({
+            title: 'Hapus Data?',
+            text: "Data asuhan keperawatan yang dihapus tidak dapat dikembalikan!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                // Redirect ke route delete dengan menyertakan semua parameter
+                window.location.href = `/ncp/delete/${id}?visit_no=${visitNo}&tipe=${tipe}`;
+            }
+        })
+    }
+</script>
+{% endblock %}

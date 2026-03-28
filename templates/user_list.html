@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid py-4 ps-3 pe-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold text-dark mb-1">
+                <i class="bi bi-people-fill me-2 text-primary"></i> Kelola User
+            </h4>
+            <small class="text-muted">Manajemen data pengguna dan hak akses aplikasi</small>
+        </div>
+        <button class="btn btn-primary rounded-pill px-4 shadow-sm fw-bold" data-bs-toggle="modal" data-bs-target="#addUserModal">
+            <i class="bi bi-person-plus-fill me-2"></i> Tambah User Baru
+        </button>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light text-secondary small text-uppercase">
+                    <tr>
+                        <th class="px-4 py-3">Username</th>
+                        <th class="py-3">Nama Lengkap</th>
+                        <th class="py-3">Level</th>
+                        <th class="py-3">Unit</th>
+                        <th class="px-4 py-3 text-center" style="width: 200px;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr>
+                        <td class="px-4 fw-bold text-primary">{{ u.username }}</td>
+                        <td>{{ u.nama_user }}</td>
+                        <td>
+                            <span class="badge rounded-pill px-3 
+                                {% if u.level == 'admin' %}bg-danger-subtle text-danger{% else %}bg-info-subtle text-info{% endif %}">
+                                {{ u.level|upper }}
+                            </span>
+                        </td>
+                        <td>{{ u.unit or '-' }}</td>
+                        <td class="px-4 text-center">
+                            {% if u.level != 'admin' or u.username == current_user.username %}
+                            <div class="btn-group shadow-sm rounded-pill overflow-hidden">
+                                <a href="{{ url_for('user_mgmt.assign_access', username=u.username) }}" 
+                                   class="btn btn-sm btn-info text-white border-0" 
+                                   title="Atur Hak Akses Menu">
+                                    <i class="bi bi-shield-lock-fill"></i>
+                                </a>
+
+                                <button class="btn btn-sm btn-secondary border-0" 
+                                        onclick="openResetPassword('{{ u.username }}')" title="Reset Password">
+                                    <i class="bi bi-key-fill"></i>
+                                </button>
+                                
+                                <button class="btn btn-sm btn-warning border-0" 
+                                        onclick="editUser('{{ u.username }}', '{{ u.nama_user }}', '{{ u.level }}', '{{ u.unit }}')" 
+                                        title="Edit User">
+                                    <i class="bi bi-pencil-square"></i>
+                                </button>
+                                
+                                {% if u.username != current_user.username %}
+                                <a href="{{ url_for('user_mgmt.delete_user', username=u.username) }}" 
+                                   class="btn btn-sm btn-danger border-0"
+                                   onclick="return confirm('Hapus user {{ u.username }} dan seluruh hak aksesnya?')"
+                                   title="Hapus User">
+                                    <i class="bi bi-trash3"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                            {% else %}
+                            <span class="badge bg-light text-muted border rounded-pill px-3">
+                                <i class="bi bi-lock-fill me-1"></i> Locked
+                            </span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center py-4 text-muted fst-italic">Belum ada data user.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="resetPasswordModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <form id="resetPasswordForm" action="" method="POST">
+                <div class="modal-header border-0 pt-4 px-4">
+                    <h5 class="fw-bold m-0 text-secondary">Reset Password</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="small text-muted mb-3">Masukkan password baru untuk user <strong id="reset_username_text" class="text-primary"></strong></p>
+                    <div class="mb-0">
+                        <label class="small fw-bold text-muted mb-1">PASSWORD BARU</label>
+                        <input type="password" name="new_password" class="form-control rounded-3" required placeholder="******">
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pb-4 px-4">
+                    <button type="submit" class="btn btn-secondary w-100 fw-bold py-2 rounded-3 shadow-sm">UPDATE PASSWORD</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addUserModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <form action="{{ url_for('user_mgmt.add_user') }}" method="POST">
+                <div class="modal-header border-0 pt-4 px-4">
+                    <h5 class="fw-bold m-0 text-primary">Tambah User Baru</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">USERNAME</label>
+                        <input type="text" name="username" class="form-control rounded-3" required placeholder="Contoh: nurse01">
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">NAMA LENGKAP</label>
+                        <input type="text" name="nama_user" class="form-control rounded-3" required placeholder="Contoh: Ns. Siti Aminah">
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-3">
+                            <label class="small fw-bold text-muted mb-1">LEVEL</label>
+                            <select name="level" class="form-select rounded-3">
+                                <option value="perawat">Perawat</option>
+                                <option value="dokter">Dokter</option>
+                                <option value="admin">Admin</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="small fw-bold text-muted mb-1">UNIT</label>
+                            <input type="text" name="unit" class="form-control rounded-3" placeholder="IBS/OK">
+                        </div>
+                    </div>
+                    <div class="mb-0">
+                        <label class="small fw-bold text-muted mb-1">PASSWORD AWAL</label>
+                        <input type="password" name="password" class="form-control rounded-3" required>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pb-4 px-4">
+                    <button type="submit" class="btn btn-primary w-100 fw-bold py-2 rounded-3">SIMPAN USER</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editUserModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <form id="editUserForm" action="" method="POST">
+                <div class="modal-header border-0 pt-4 px-4">
+                    <h5 class="fw-bold m-0 text-warning">Edit Data User</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">USERNAME</label>
+                        <input type="text" id="edit_username" class="form-control bg-light rounded-3" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">NAMA LENGKAP</label>
+                        <input type="text" name="nama_user" id="edit_nama" class="form-control rounded-3" required>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-3">
+                            <label class="small fw-bold text-muted mb-1">LEVEL</label>
+                            <select name="level" id="edit_level" class="form-select rounded-3">
+                                <option value="perawat">Perawat</option>
+                                <option value="dokter">Dokter</option>
+                                <option value="admin">Admin</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="small fw-bold text-muted mb-1">UNIT</label>
+                            <input type="text" name="unit" id="edit_unit" class="form-control rounded-3">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pb-4 px-4">
+                    <button type="submit" class="btn btn-warning w-100 fw-bold py-2 rounded-3 text-dark">UPDATE USER</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Inisialisasi Modal
+    const resetModal = new bootstrap.Modal(document.getElementById('resetPasswordModal'));
+    const editModal = new bootstrap.Modal(document.getElementById('editUserModal'));
+
+    // Fungsi Buka Modal Reset Password
+    function openResetPassword(username) {
+        document.getElementById('reset_username_text').innerText = username;
+        // PENTING: URL harus sesuai dengan user_mgmt.py (/management/users/...)
+        document.getElementById('resetPasswordForm').action = `/management/users/reset-password/${username}`;
+        resetModal.show();
+    }
+
+    // Fungsi Buka Modal Edit User
+    function editUser(username, nama, level, unit) {
+        document.getElementById('edit_username').value = username;
+        document.getElementById('edit_nama').value = nama;
+        document.getElementById('edit_level').value = level;
+        document.getElementById('edit_unit').value = unit;
+        // PENTING: URL harus sesuai dengan user_mgmt.py (/management/users/...)
+        document.getElementById('editUserForm').action = `/management/users/edit/${username}`;
+        editModal.show();
+    }
+</script>
+{% endblock %}

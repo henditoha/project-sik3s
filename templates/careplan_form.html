@@ -1,0 +1,259 @@
+{% extends 'base_emr.html' %}
+{% block title %}Input Care Plan{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    {# Link Kembali membawa parameter tipe dari URL #}
+    {% set back_link = url_for('careplan.index', visit_no=pasien.visit_no, tipe=request.args.get('tipe')) if pasien and pasien.visit_no else '#' %}
+    <a href="{{ back_link }}" class="text-decoration-none text-muted">
+        <i class="bi bi-arrow-left me-1"></i> Kembali
+    </a>
+</div>
+
+<form action="{{ url_for('careplan.save_ncp') }}" method="POST">
+    <input type="hidden" name="kd_kunjungan" value="{{ pasien.visit_no }}">
+    
+    {# Input Hidden Tipe untuk Redirect Controller #}
+    <input type="hidden" name="tipe" value="{{ request.args.get('tipe') }}">
+    
+    <div class="row g-4">
+        <div class="col-lg-4">
+            
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-body bg-light">
+                    <h6 class="fw-bold mb-2 text-primary">Data Pasien</h6>
+                    <div class="small">
+                        <div class="d-flex justify-content-between"><span>Nama:</span> <strong>{{ pasien.nama }}</strong></div>
+                        <div class="d-flex justify-content-between"><span>No RM:</span> <span>{{ pasien.pv_prn }}</span></div>
+                        <div class="d-flex justify-content-between"><span>Visit:</span> <span>{{ pasien.visit_no }}</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white fw-bold border-bottom-0">1. Diagnosa (SDKI)</div>
+                <div class="card-body pt-0">
+                    <select name="kd_sdki" id="select_sdki" class="form-select border-primary" required>
+                        <option value="">-- Pilih Diagnosa Keperawatan --</option>
+                        {% for d in sdki_list %}
+                        <option value="{{ d.kd_sdki }}">{{ d.kd_sdki }} - {{ d.nama }}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="hidden" name="nama_diagnosa_hidden" id="nama_diagnosa_hidden">
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-bold">2. Tanda & Gejala</div>
+                <div class="card-body">
+                    
+                    <label class="small fw-bold text-danger mb-1">Data Subjektif (DS)</label>
+                    <div class="bg-light p-2 rounded mb-3 border">
+                        <div id="ds_template_list" class="mb-2 small text-muted fst-italic">Pilih diagnosa dahulu...</div>
+                        <hr class="my-1 text-muted opacity-25">
+                        <div id="container_ds_manual"></div>
+                        <button type="button" class="btn btn-sm text-primary p-0 small text-decoration-none" onclick="addInput('container_ds_manual', 'ds_manual[]')">+ Manual</button>
+                    </div>
+
+                    <label class="small fw-bold text-primary mb-1">Data Objektif (DO)</label>
+                    <div class="bg-light p-2 rounded border">
+                        <div id="do_template_list" class="mb-2 small text-muted fst-italic">Pilih diagnosa dahulu...</div>
+                        <hr class="my-1 text-muted opacity-25">
+                        <div id="container_do_manual"></div>
+                        <button type="button" class="btn btn-sm text-primary p-0 small text-decoration-none" onclick="addInput('container_do_manual', 'do_manual[]')">+ Manual</button>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-success text-white fw-bold d-flex justify-content-between align-items-center">
+                    <span>3. Luaran (SLKI)</span>
+                    <span class="badge bg-white text-success">Target (Jam)</span>
+                </div>
+                <div class="card-body" id="slki_container">
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-arrow-left-circle me-1"></i> Pilih diagnosa di sebelah kiri
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-primary text-white fw-bold">4. Intervensi (SIKI & SAKI)</div>
+                <div class="card-body" id="siki_container">
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-arrow-left-circle me-1"></i> Pilih diagnosa di sebelah kiri
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-3 fw-bold shadow mb-5">
+                <i class="bi bi-save2-fill me-2"></i> SIMPAN CARE PLAN
+            </button>
+        </div>
+    </div>
+</form>
+
+{% endblock %}
+
+{# PERBAIKAN UTAMA: Ganti 'scripts' menjadi 'extra_js' agar sesuai base_emr.html #}
+{% block extra_js %}
+<script>
+    // 1. Fungsi Input Manual
+    function addInput(containerId, inputName) {
+        const container = document.getElementById(containerId);
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.name = inputName;
+        input.className = 'form-control form-control-sm mb-1';
+        input.placeholder = 'Ketik manual...';
+        container.appendChild(input);
+        input.focus();
+    }
+
+    // 2. Logic Smart Form
+    document.getElementById('select_sdki').addEventListener('change', function() {
+        const kd_sdki = this.value;
+        const dsBox = document.getElementById('ds_template_list');
+        const doBox = document.getElementById('do_template_list');
+        const slkiBox = document.getElementById('slki_container');
+        const sikiBox = document.getElementById('siki_container');
+        
+        // Simpan nama diagnosa ke input hidden
+        if(this.selectedIndex > 0) {
+            const text = this.options[this.selectedIndex].text;
+            const parts = text.split(' - ');
+            document.getElementById('nama_diagnosa_hidden').value = parts.length > 1 ? parts[1] : text;
+        }
+
+        if (!kd_sdki) {
+            const msg = '<div class="text-muted small fst-italic">Pilih diagnosa...</div>';
+            dsBox.innerHTML = doBox.innerHTML = msg;
+            slkiBox.innerHTML = sikiBox.innerHTML = '<div class="text-center py-4 text-muted">Pilih diagnosa...</div>';
+            return;
+        }
+
+        // Loading Indicator
+        const loading = '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-secondary"></div></div>';
+        dsBox.innerHTML = doBox.innerHTML = slkiBox.innerHTML = sikiBox.innerHTML = loading;
+
+        // Fetch API
+        fetch(`/careplan/api/template/${kd_sdki}`)
+            .then(res => res.json())
+            .then(data => {
+                
+                // A. Render Gejala (DS & DO)
+                let htmlDS = '';
+                let htmlDO = '';
+                
+                if (data.gejala && data.gejala.length > 0) {
+                    data.gejala.forEach(g => {
+                        const checkId = `g_${g.id}`;
+                        const itemHtml = `
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" 
+                                    name="${g.kategori === 'Subjektif' ? 'ds_check[]' : 'do_check[]'}" 
+                                    value="${g.gejala}" id="${checkId}">
+                                <label class="form-check-label small lh-sm text-dark" for="${checkId}">
+                                    ${g.gejala} <span class="badge bg-light text-secondary border px-1" style="font-size:0.6em">${g.jenis}</span>
+                                </label>
+                            </div>`;
+                        
+                        if (g.kategori === 'Subjektif') htmlDS += itemHtml;
+                        else htmlDO += itemHtml;
+                    });
+                }
+                dsBox.innerHTML = htmlDS || '<div class="text-muted small">Tidak ada template DS.</div>';
+                doBox.innerHTML = htmlDO || '<div class="text-muted small">Tidak ada template DO.</div>';
+
+                // B. Render SLKI
+                let htmlSlki = '<div class="list-group list-group-flush">';
+                if (data.slki && data.slki.length > 0) {
+                    data.slki.forEach(l => {
+                        htmlSlki += `
+                            <div class="list-group-item px-0 py-2 border-bottom-dashed">
+                                <div class="row align-items-center g-2">
+                                    <div class="col-9">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="slki_check[]" value="${l.kd_slki}" id="slki_${l.kd_slki}">
+                                            <label class="form-check-label fw-bold small text-dark" for="slki_${l.kd_slki}">
+                                                ${l.nama}
+                                            </label>
+                                            <div class="small text-muted ms-4" style="font-size:0.75rem">Exp: <span class="text-success fw-bold">${l.ekspektasi}</span></div>
+                                            <input type="hidden" name="slki_nama_${l.kd_slki}" value="${l.nama}">
+                                            <input type="hidden" name="slki_ekspektasi_${l.kd_slki}" value="${l.ekspektasi}">
+                                        </div>
+                                    </div>
+                                    <div class="col-3">
+                                        <input type="number" name="slki_waktu_${l.kd_slki}" class="form-control form-control-sm text-center" value="24">
+                                    </div>
+                                </div>
+                            </div>`;
+                    });
+                } else {
+                    htmlSlki += '<div class="text-muted small p-2">Tidak ada data SLKI.</div>';
+                }
+                htmlSlki += '</div>';
+                slkiBox.innerHTML = htmlSlki;
+
+                // C. Render SIKI
+                let htmlSiki = '';
+                if (data.siki && data.siki.length > 0) {
+                    data.siki.forEach(i => {
+                        let htmlSaki = '';
+                        if(i.saki_list && i.saki_list.length > 0){
+                            htmlSaki = i.saki_list.map(a => {
+                                let bColor = 'bg-secondary';
+                                if(a.kategori === 'Observasi') bColor = 'bg-info text-dark';
+                                if(a.kategori === 'Terapeutik') bColor = 'bg-success';
+                                if(a.kategori === 'Edukasi') bColor = 'bg-warning text-dark';
+                                if(a.kategori === 'Kolaborasi') bColor = 'bg-danger';
+
+                                return `
+                                    <div class="col-12">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="saki_check_${i.kd_siki}[]" value="${a.nama}" id="saki_${a.id}">
+                                            <label class="form-check-label small lh-sm" for="saki_${a.id}">
+                                                <span class="badge ${bColor} bg-opacity-75 me-1" style="font-size:0.6rem; min-width:55px;">${a.kategori}</span>
+                                                ${a.nama}
+                                            </label>
+                                        </div>
+                                    </div>`;
+                            }).join('');
+                        } else {
+                            htmlSaki = '<div class="text-muted small ms-3 fst-italic">Tidak ada detail aktivitas.</div>';
+                        }
+
+                        htmlSiki += `
+                            <div class="card mb-3 border">
+                                <div class="card-header bg-light py-2 px-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="siki_check[]" value="${i.kd_siki}" id="siki_${i.kd_siki}">
+                                        <label class="form-check-label fw-bold text-primary small" for="siki_${i.kd_siki}">
+                                            ${i.nama} <span class="text-muted fw-normal">(${i.kd_siki})</span>
+                                        </label>
+                                        <input type="hidden" name="siki_nama_${i.kd_siki}" value="${i.nama}">
+                                    </div>
+                                </div>
+                                <div class="card-body py-2 px-3">
+                                    <div class="row g-1 ms-1">${htmlSaki}</div>
+                                </div>
+                            </div>`;
+                    });
+                } else {
+                    htmlSiki = '<div class="text-muted small p-2">Tidak ada data SIKI.</div>';
+                }
+                sikiBox.innerHTML = htmlSiki;
+
+            })
+            .catch(err => {
+                console.error(err);
+                const errHtml = '<div class="alert alert-danger py-2 small">Gagal memuat data.</div>';
+                dsBox.innerHTML = doBox.innerHTML = slkiBox.innerHTML = sikiBox.innerHTML = errHtml;
+            });
+    });
+</script>
+{% endblock %}

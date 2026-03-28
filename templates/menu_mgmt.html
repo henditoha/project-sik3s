@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold text-primary mb-1">Manajemen Menu & Navigasi</h4>
+            <small class="text-muted">Atur struktur menu sidebar aplikasi di sini</small>
+        </div>
+        <button class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#modalAddMenu">
+            <i class="bi bi-plus-lg me-2"></i>Tambah Menu Utama
+        </button>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    
+    <div class="row">
+        <div class="col-12">
+            {% for m in menus %}
+            <div class="card mb-3 shadow-sm border-0 border-start border-primary border-4">
+                <div class="card-body py-2">
+                    <div class="row align-items-center">
+                        <div class="col-md-5 d-flex align-items-center">
+                            <div class="bg-light rounded p-2 me-3 text-primary">
+                                <i class="{{ m.icon }} fs-4"></i>
+                            </div>
+                            <div>
+                                <h6 class="fw-bold mb-0 text-dark">{{ m.judul_menu }}</h6>
+                                <div class="small text-muted d-flex gap-2 align-items-center mt-1">
+                                    <span><i class="bi bi-key me-1"></i>{{ m.kd_menu }}</span>
+                                    <span class="text-secondary">•</span>
+                                    <span><i class="bi bi-tag me-1"></i>{{ m.kategori }}</span>
+                                    <span class="text-secondary">•</span>
+                                    <span>Urutan: {{ m.urutan }}</span>
+                                </div>
+                                <div class="mt-1">
+                                    {% if m.tipe_layanan %}
+                                        {% set types = m.tipe_layanan.split(',') %}
+                                        {% for t in types %}
+                                            <span class="badge bg-info bg-opacity-10 text-info border border-info">{{ t }}</span>
+                                        {% endfor %}
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-7 d-flex justify-content-end align-items-center gap-2">
+                            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSub_{{ loop.index }}" aria-expanded="true">
+                                <i class="bi bi-list-nested me-1"></i> Sub Menu ({{ m.subs|length }})
+                            </button>
+                            
+                            <button class="btn btn-sm btn-outline-success" onclick="openSubMenuModal('{{ m.kd_menu }}', '{{ m.judul_menu }}')">
+                                <i class="bi bi-plus-circle me-1"></i> Add Sub
+                            </button>
+
+                            <button class="btn btn-sm btn-outline-primary" 
+                                onclick="editMenu('{{ m.kd_menu }}', '{{ m.nama_menu }}', '{{ m.judul_menu }}', '{{ m.urutan }}', '{{ m.icon }}', '{{ m.kategori }}', '{{ m.tipe_layanan or '' }}')">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="collapse show mt-3" id="collapseSub_{{ loop.index }}">
+                        <div class="card card-body bg-light border-0 small">
+                            {% if m.subs %}
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover mb-0 bg-white rounded shadow-sm">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th class="ps-3">Kode</th>
+                                            <th>Nama Sub Menu</th>
+                                            <th>Link URL</th>
+                                            <th>Icon</th>
+                                            <th class="text-end pe-3">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for sub in m.subs %}
+                                        <tr>
+                                            <td class="ps-3 fw-bold text-secondary">{{ sub.kd_sub_menu }}</td>
+                                            <td>{{ sub.nama_sub_menu }}</td>
+                                            <td class="text-primary font-monospace">{{ sub.link }}</td>
+                                            <td><i class="{{ sub.icon }}"></i> {{ sub.icon }}</td>
+                                            <td class="text-end pe-3">
+                                                <button class="btn btn-xs btn-warning text-dark me-1" 
+                                                    onclick="editSubMenu('{{ sub.kd_sub_menu }}', '{{ sub.nama_sub_menu }}', '{{ sub.link }}', '{{ sub.icon }}')">
+                                                    <i class="bi bi-pencil"></i>
+                                                </button>
+
+                                                <a href="{{ url_for('menu_mgmt.delete_submenu', id=sub.kd_sub_menu) }}" 
+                                                   class="btn btn-xs btn-danger" 
+                                                   onclick="return confirm('Yakin hapus sub menu ini?')">
+                                                    <i class="bi bi-trash"></i>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                                <div class="text-center py-3 text-muted">
+                                    <i class="bi bi-exclamation-circle me-1"></i> Belum ada sub menu.
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+                <div class="alert alert-info text-center">
+                    Belum ada Menu Utama.
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalAddMenu" tabindex="-1">
+    <div class="modal-dialog">
+        <form action="{{ url_for('menu_mgmt.add_menu') }}" method="POST" class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="bi bi-folder-plus me-2"></i>Tambah Menu Utama</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Kode Menu (Unik)</label>
+                        <input type="text" name="kd_menu" class="form-control" required placeholder="MN_01">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Urutan</label>
+                        <input type="number" name="urutan" class="form-control" value="1">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">Judul Menu</label>
+                        <input type="text" name="judul_menu" class="form-control" required placeholder="Contoh: Data Pasien">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">Nama Internal</label>
+                        <input type="text" name="nama_menu" class="form-control" placeholder="Contoh: menu_pasien">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Icon</label>
+                        <input type="text" name="icon" class="form-control" placeholder="bi bi-people">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Kategori</label>
+                        <select name="kategori" class="form-select">
+                            <option value="UTAMA">UTAMA</option>
+                            <option value="EMR">EMR</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">Tipe Layanan</label>
+                        <div class="d-flex gap-3 bg-light p-2 rounded border">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="I" id="add_I">
+                                <label class="form-check-label" for="add_I">Rawat Inap (I)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="O" id="add_O">
+                                <label class="form-check-label" for="add_O">Rawat Jalan (O)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="E" id="add_E">
+                                <label class="form-check-label" for="add_E">IGD (E)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="OT" id="add_OT">
+                                <label class="form-check-label" for="add_OT">Bedah (OT)</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditMenu" tabindex="-1">
+    <div class="modal-dialog">
+        <form action="{{ url_for('menu_mgmt.edit_menu') }}" method="POST" class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>Edit Menu Utama</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="kd_menu" id="edit_kd_menu">
+                
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">Kode Menu</label>
+                        <input type="text" id="edit_kd_display" class="form-control bg-light" disabled>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-bold">Judul Menu</label>
+                        <input type="text" name="judul_menu" id="edit_judul_menu" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">Urutan</label>
+                        <input type="number" name="urutan" id="edit_urutan" class="form-control">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">Nama Internal</label>
+                        <input type="text" name="nama_menu" id="edit_nama_menu" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Icon</label>
+                        <input type="text" name="icon" id="edit_icon" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Kategori</label>
+                        <select name="kategori" id="edit_kategori" class="form-select">
+                            <option value="UTAMA">UTAMA</option>
+                            <option value="EMR">EMR</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">Tipe Layanan</label>
+                        <div class="d-flex gap-3 bg-light p-2 rounded border">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="I" id="edit_I">
+                                <label class="form-check-label" for="edit_I">Rawat Inap (I)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="O" id="edit_O">
+                                <label class="form-check-label" for="edit_O">Rawat Jalan (O)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="E" id="edit_E">
+                                <label class="form-check-label" for="edit_E">IGD (E)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="OT" id="edit_OT">
+                                <label class="form-check-label" for="edit_OT">Bedah (OT)</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-warning">Update Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="modalSub" tabindex="-1">
+    <div class="modal-dialog">
+        <form action="{{ url_for('menu_mgmt.add_submenu') }}" method="POST" class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="bi bi-node-plus me-2"></i>Tambah Sub Menu</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="kd_menu" id="sub_parent_id">
+                <div class="alert alert-success py-2 mb-3 small">
+                    Menambahkan sub menu untuk: <strong id="sub_parent_name"></strong>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Kode Sub Menu</label>
+                    <input type="text" name="kd_sub_menu" class="form-control" required placeholder="Contoh: SUB_MN_01">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Nama Sub Menu</label>
+                    <input type="text" name="nama_sub_menu" class="form-control" required placeholder="Contoh: Input Pengkajian">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Link URL</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light text-muted">/</span>
+                        <input type="text" name="link" class="form-control" required placeholder="asesmen/input/MORSE">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Icon</label>
+                    <input type="text" name="icon" class="form-control" placeholder="bi bi-circle">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-success">Simpan Sub Menu</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditSubMenu" tabindex="-1">
+    <div class="modal-dialog">
+        <form action="{{ url_for('menu_mgmt.edit_submenu') }}" method="POST" class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title"><i class="bi bi-pencil me-2"></i>Edit Sub Menu</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Kode Sub Menu</label>
+                    <input type="text" name="kd_sub_menu" id="edit_sub_kd" class="form-control bg-light" readonly>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Nama Sub Menu</label>
+                    <input type="text" name="nama_sub_menu" id="edit_sub_nama" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Link URL</label>
+                    <input type="text" name="link" id="edit_sub_link" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Icon</label>
+                    <input type="text" name="icon" id="edit_sub_icon" class="form-control">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-warning">Update Sub Menu</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openSubMenuModal(parentId, parentName) {
+        document.getElementById('sub_parent_id').value = parentId;
+        document.getElementById('sub_parent_name').innerText = parentName;
+        new bootstrap.Modal(document.getElementById('modalSub')).show();
+    }
+
+    // UPDATE LOGIC EDIT MENU: Menangani Tipe Layanan Checkbox
+    function editMenu(kd, nama, judul, urutan, icon, kategori, tipeLayanan) {
+        document.getElementById('edit_kd_menu').value = kd;
+        document.getElementById('edit_kd_display').value = kd;
+        document.getElementById('edit_nama_menu').value = nama;
+        document.getElementById('edit_judul_menu').value = judul;
+        document.getElementById('edit_urutan').value = urutan;
+        document.getElementById('edit_icon').value = icon;
+        document.getElementById('edit_kategori').value = kategori;
+
+        // Reset Checkbox
+        document.getElementById('edit_I').checked = false;
+        document.getElementById('edit_O').checked = false;
+        document.getElementById('edit_E').checked = false;
+        document.getElementById('edit_OT').checked = false;
+
+        // Centang Checkbox berdasarkan string (misal: "I,O")
+        if (tipeLayanan) {
+            const types = tipeLayanan.split(',');
+            if (types.includes('I')) document.getElementById('edit_I').checked = true;
+            if (types.includes('O')) document.getElementById('edit_O').checked = true;
+            if (types.includes('E')) document.getElementById('edit_E').checked = true;
+            if (types.includes('OT')) document.getElementById('edit_OT').checked = true;
+        }
+
+        new bootstrap.Modal(document.getElementById('modalEditMenu')).show();
+    }
+
+    function editSubMenu(kd, nama, link, icon) {
+        document.getElementById('edit_sub_kd').value = kd;
+        document.getElementById('edit_sub_nama').value = nama;
+        document.getElementById('edit_sub_link').value = link;
+        document.getElementById('edit_sub_icon').value = icon;
+        new bootstrap.Modal(document.getElementById('modalEditSubMenu')).show();
+    }
+</script>
+{% endblock %}

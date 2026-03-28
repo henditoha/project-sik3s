@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <form id="accessForm" action="{{ url_for('user_mgmt.assign_access', username=user.username) }}" method="POST">
+        
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h4 class="fw-bold text-primary mb-1">Konfigurasi Hak Akses</h4>
+                <div class="text-muted">
+                    User: <span class="badge bg-warning text-dark">{{ user.nama_user }}</span> 
+                    <span class="mx-1">|</span> 
+                    Level: <strong>{{ user.level }}</strong>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('user_mgmt.index') }}" class="btn btn-light border">Kembali</a>
+                <button type="submit" class="btn btn-primary shadow-sm" onclick="prepareSubmit()">
+                    <i class="bi bi-save me-2"></i>Simpan Perubahan
+                </button>
+            </div>
+        </div>
+
+        <div class="row align-items-center">
+            
+            <div class="col-md-5">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-light fw-bold text-secondary">
+                        <i class="bi bi-list-ul me-2"></i>Menu Tersedia (Belum Diambil)
+                    </div>
+                    <div class="card-body p-2 bg-light">
+                        <input type="text" id="searchLeft" class="form-control form-control-sm mb-2" placeholder="Cari menu..." onkeyup="filterList('listLeft', this.value)">
+                        <div class="list-group overflow-auto border bg-white" id="listLeft" style="height: 400px;">
+                            
+                            {% for m in menus %}
+                                {% for sub in m.subs %}
+                                    {% if sub.kd_sub_menu not in owned_subs %}
+                                    <button type="button" class="list-group-item list-group-item-action item-access" 
+                                            onclick="toggleSelect(this)"
+                                            data-value="{{ m.kd_menu }}|{{ sub.kd_sub_menu }}">
+                                        <div class="d-flex w-100 justify-content-between align-items-center">
+                                            <div>
+                                                <small class="text-primary fw-bold" style="font-size: 0.75rem;">{{ m.judul_menu }}</small>
+                                                <div class="fw-semibold">{{ sub.nama_sub_menu }}</div>
+                                            </div>
+                                            <i class="{{ sub.icon }} text-muted"></i>
+                                        </div>
+                                    </button>
+                                    {% endif %}
+                                {% endfor %}
+                            {% endfor %}
+
+                        </div>
+                    </div>
+                    <div class="card-footer bg-white text-center small text-muted">
+                        Klik item untuk memilih
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-2 text-center py-3">
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-primary" onclick="moveItems('listLeft', 'listRight')">
+                        Assign <i class="bi bi-chevron-double-right"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="moveItems('listRight', 'listLeft')">
+                        <i class="bi bi-chevron-double-left"></i> Remove
+                    </button>
+                </div>
+            </div>
+
+            <div class="col-md-5">
+                <div class="card shadow-sm h-100 border-primary">
+                    <div class="card-header bg-primary text-white fw-bold">
+                        <i class="bi bi-check-circle-fill me-2"></i>Akses Diberikan
+                    </div>
+                    <div class="card-body p-2 bg-light">
+                        <input type="text" id="searchRight" class="form-control form-control-sm mb-2" placeholder="Cari menu..." onkeyup="filterList('listRight', this.value)">
+                        <div class="list-group overflow-auto border bg-white" id="listRight" style="height: 400px;">
+                            
+                            {% for m in menus %}
+                                {% for sub in m.subs %}
+                                    {% if sub.kd_sub_menu in owned_subs %}
+                                    <button type="button" class="list-group-item list-group-item-action item-access" 
+                                            onclick="toggleSelect(this)"
+                                            data-value="{{ m.kd_menu }}|{{ sub.kd_sub_menu }}">
+                                        <div class="d-flex w-100 justify-content-between align-items-center">
+                                            <div>
+                                                <small class="text-primary fw-bold" style="font-size: 0.75rem;">{{ m.judul_menu }}</small>
+                                                <div class="fw-semibold">{{ sub.nama_sub_menu }}</div>
+                                            </div>
+                                            <i class="{{ sub.icon }} text-muted"></i>
+                                        </div>
+                                        </button>
+                                    {% endif %}
+                                {% endfor %}
+                            {% endfor %}
+
+                        </div>
+                    </div>
+                    <div class="card-footer bg-white text-center small text-muted">
+                        Item di sini akan disimpan
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        
+        <div id="hiddenInputsContainer"></div>
+    </form>
+</div>
+
+<style>
+    /* Styling saat item dipilih */
+    .item-access.active {
+        background-color: #e9ecef;
+        color: #000;
+        border-color: #dee2e6;
+        border-left: 4px solid #0d6efd;
+        z-index: 0; /* Mencegah tumpang tindih border */
+    }
+</style>
+
+<script>
+    // 1. Fungsi Pilih Item (Toggle Class Active)
+    function toggleSelect(el) {
+        el.classList.toggle('active');
+    }
+
+    // 2. Fungsi Pindahkan Item Antar Kolom
+    function moveItems(sourceId, targetId) {
+        const sourceList = document.getElementById(sourceId);
+        const targetList = document.getElementById(targetId);
+        
+        // Ambil semua item yang punya class 'active' di source container
+        const selectedItems = Array.from(sourceList.getElementsByClassName('active'));
+
+        if (selectedItems.length === 0) {
+            alert("Pilih minimal satu menu untuk dipindahkan.");
+            return;
+        }
+
+        selectedItems.forEach(item => {
+            item.classList.remove('active'); // Hapus seleksi setelah pindah
+            targetList.appendChild(item); // Pindahkan elemen DOM
+        });
+
+        // Opsional: Urutkan ulang list berdasarkan text content agar rapi (jika perlu)
+        sortList(targetId);
+    }
+
+    // 3. Fungsi Filter Pencarian
+    function filterList(listId, searchText) {
+        const list = document.getElementById(listId);
+        const items = list.getElementsByTagName('button');
+        const filter = searchText.toLowerCase();
+
+        for (let i = 0; i < items.length; i++) {
+            const txtValue = items[i].textContent || items[i].innerText;
+            if (txtValue.toLowerCase().indexOf(filter) > -1) {
+                items[i].style.display = "";
+            } else {
+                items[i].style.display = "none";
+            }
+        }
+    }
+
+    // 4. Fungsi Persiapan Submit (Membuat Hidden Input)
+    function prepareSubmit() {
+        const rightList = document.getElementById('listRight');
+        const container = document.getElementById('hiddenInputsContainer');
+        const items = rightList.getElementsByTagName('button');
+
+        // Bersihkan container input lama
+        container.innerHTML = '';
+
+        // Loop semua item di KANAN dan buat input hidden
+        for (let i = 0; i < items.length; i++) {
+            const val = items[i].getAttribute('data-value'); // Format: KD_MENU|KD_SUB
+            
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'selected_subs'; // Nama ini harus sama dengan di user_mgmt.py
+            input.value = val;
+            
+            container.appendChild(input);
+        }
+    }
+
+    // Helper: Sort List Alfabetis (Opsional)
+    function sortList(listId) {
+        const list = document.getElementById(listId);
+        Array.from(list.children)
+            .sort((a, b) => a.innerText.localeCompare(b.innerText))
+            .forEach(node => list.appendChild(node));
+    }
+</script>
+{% endblock %}

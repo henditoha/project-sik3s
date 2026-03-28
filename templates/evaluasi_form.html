@@ -1,0 +1,225 @@
+{% extends 'base_emr.html' %}
+{% block title %}Evaluasi Keperawatan{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <a href="{{ url_for('careplan.evaluasi_list', visit_no=pasien.visit_no, tipe=request.args.get('tipe')) }}" class="btn btn-sm btn-outline-secondary rounded-pill mb-2">
+                <i class="bi bi-arrow-left me-1"></i> Kembali ke Daftar Evaluasi
+            </a>
+            <h4 class="fw-bold text-success mb-0"><i class="bi bi-clipboard2-pulse me-2"></i>Form Evaluasi (SOAP)</h4>
+            <p class="text-muted small mb-0 mt-1">
+                Catat perkembangan pasien untuk diagnosa yang dipilih.
+            </p>
+        </div>
+        <div class="text-end text-sm-start">
+            <span class="badge bg-light text-dark border px-3 py-2 rounded-pill shadow-sm">
+                <i class="bi bi-person-badge me-1"></i> RM: {{ pasien.pv_prn }} | {{ pasien.nama }}
+            </span>
+        </div>
+    </div>
+
+    <div class="alert alert-success bg-opacity-10 border-success border-start border-4 d-flex align-items-center mb-4 shadow-sm" role="alert">
+        <i class="bi bi-journal-medical fs-3 text-success me-3"></i>
+        <div>
+            <h6 class="mb-1 fw-bold text-dark">Diagnosa Aktif: {{ ncp.kd_sdki }} - {{ ncp.nama_diagnosa }}</h6>
+            <div class="small text-muted">
+                Status saat ini: 
+                <span class="badge {% if ncp.status == 'Open' %}bg-warning text-dark{% else %}bg-secondary{% endif %} rounded-pill px-2">
+                    {{ ncp.status }}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <form action="{{ url_for('careplan.save_evaluasi') }}" method="POST" id="formEvaluasi">
+        <input type="hidden" name="ncp_id" value="{{ ncp.id }}">
+        <input type="hidden" name="visit_no" value="{{ pasien.visit_no }}">
+        <input type="hidden" name="tipe" value="{{ request.args.get('tipe') }}">
+
+        <div class="row g-4">
+            
+            <div class="col-lg-5 col-md-12">
+                
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
+                        <h6 class="fw-bold text-secondary mb-0"><i class="bi bi-clock-history me-2"></i>Waktu Evaluasi</h6>
+                    </div>
+                    <div class="card-body">
+                        <input type="datetime-local" name="tgl_evaluasi" class="form-control bg-light" 
+                               value="{{ now.strftime('%Y-%m-%dT%H:%M') if now else '' }}" required>
+                        <div class="form-text small mt-2">
+                            <i class="bi bi-info-circle me-1"></i>Default waktu adalah saat ini. Ubah jika Anda mencatat secara retrospektif.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm h-auto">
+                    <div class="card-header bg-white border-bottom-0 pt-4 pb-2">
+                        <h6 class="fw-bold text-secondary mb-0"><i class="bi bi-pencil-square me-2"></i>Catatan Perkembangan</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-floating mb-3">
+                            <textarea class="form-control" placeholder="Subjective" name="soap_s" id="soap_s" style="height: 80px" required></textarea>
+                            <label for="soap_s" class="text-primary fw-semibold">Subjective (S)</label>
+                        </div>
+                        <div class="form-floating mb-3">
+                            <textarea class="form-control" placeholder="Objective" name="soap_o" id="soap_o" style="height: 100px" required></textarea>
+                            <label for="soap_o" class="text-primary fw-semibold">Objective (O)</label>
+                        </div>
+                        <div class="form-floating mb-3">
+                            <textarea class="form-control" placeholder="Assessment" name="soap_a" id="soap_a" style="height: 80px" required></textarea>
+                            <label for="soap_a" class="text-primary fw-semibold">Assessment (A)</label>
+                        </div>
+                        <div class="form-floating mb-4">
+                            <textarea class="form-control" placeholder="Planning" name="soap_p" id="soap_p" style="height: 80px" required></textarea>
+                            <label for="soap_p" class="text-primary fw-semibold">Planning (P)</label>
+                        </div>
+                        
+                        <div class="mt-4 border-top pt-4">
+                            <label class="small fw-bold text-danger mb-2"><i class="bi bi-flag-fill me-1"></i>Tindak Lanjut & Status Diagnosa</label>
+                            <select class="form-select border-danger border-opacity-50 fw-bold shadow-sm" name="status_evaluasi" required>
+                                <option value="Open" {% if ncp.status == 'Open' %}selected{% endif %}>
+                                    Belum Teratasi / Teratasi Sebagian (OPEN)
+                                </option>
+                                <option value="Closed" {% if ncp.status == 'Closed' %}selected{% endif %}>
+                                    Masalah Teratasi (CLOSED)
+                                </option>
+                            </select>
+                            <small class="text-muted d-block mt-2" style="font-size: 0.75rem;">
+                                * Pilih <b>CLOSED</b> jika tujuan sudah tercapai secara utuh dan asuhan dihentikan.
+                            </small>
+                        </div>
+                        </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7 col-md-12 d-flex flex-column">
+                <div class="card border-0 shadow-sm flex-grow-1">
+                    <div class="card-header bg-success text-white py-3 d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-ui-checks me-2"></i>Penilaian Luaran (SLKI)</h6>
+                        <span class="badge bg-light text-success shadow-sm">Skala Likert (1-5)</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="bg-light text-secondary" style="font-size: 0.85rem;">
+                                    <tr>
+                                        <th class="ps-4 py-3" width="50%">KRITERIA HASIL</th>
+                                        <th class="text-center" width="20%">TARGET</th>
+                                        <th class="text-center pe-4" width="30%">SKOR SAAT INI</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for l in list_slki %}
+                                    <tr>
+                                        <td class="ps-4 py-3">
+                                            <div class="fw-bold text-dark">{{ l.nama_luaran }}</div>
+                                            <div class="text-muted mt-1" style="font-size: 0.75rem;">
+                                                <i class="bi bi-tag me-1"></i>{{ l.kd_slki }} | Waktu: {{ l.waktu_target }} Jam
+                                            </div>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge rounded-pill bg-info bg-opacity-10 text-info border border-info border-opacity-50 px-3 py-2 shadow-sm">
+                                                {{ l.ekspektasi|upper }}
+                                            </span>
+                                        </td>
+                                        <td class="text-center pe-4">
+                                            <select class="form-select form-select-sm border-2 shadow-sm" name="hasil_{{ l.id }}" required>
+                                                <option value="" disabled selected>-- Pilih Skor --</option>
+                                                
+                                                {% if l.ekspektasi|lower == 'menurun' %}
+                                                    <option value="1">1 - Meningkat</option>
+                                                    <option value="2">2 - Cukup Meningkat</option>
+                                                    <option value="3">3 - Sedang</option>
+                                                    <option value="4">4 - Cukup Menurun</option>
+                                                    <option value="5">5 - Menurun (Target)</option>
+                                                
+                                                {% elif l.ekspektasi|lower == 'membaik' %}
+                                                    <option value="1">1 - Memburuk</option>
+                                                    <option value="2">2 - Cukup Memburuk</option>
+                                                    <option value="3">3 - Sedang</option>
+                                                    <option value="4">4 - Cukup Membaik</option>
+                                                    <option value="5">5 - Membaik (Target)</option>
+                                                
+                                                {% else %} <option value="1">1 - Menurun</option>
+                                                    <option value="2">2 - Cukup Menurun</option>
+                                                    <option value="3">3 - Sedang</option>
+                                                    <option value="4">4 - Cukup Meningkat</option>
+                                                    <option value="5">5 - Meningkat (Target)</option>
+                                                {% endif %}
+                                            </select>
+                                        </td>
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="3" class="text-center py-5">
+                                            <div class="text-muted d-flex flex-column align-items-center">
+                                                <i class="bi bi-folder-x fs-1 mb-3 text-secondary opacity-25"></i>
+                                                <span class="fw-semibold">Tidak ada kriteria SLKI yang tersimpan.</span>
+                                                <small class="fst-italic mt-1">Silakan edit Care Plan untuk menambahkan SLKI.</small>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <div class="card-footer bg-light py-4 border-top">
+                        <div class="alert alert-warning border-warning border-start border-4 small py-2 d-flex align-items-center mb-4" role="alert">
+                            <i class="bi bi-exclamation-triangle-fill text-warning me-3 fs-5"></i>
+                            <div>
+                                <strong>Perhatian:</strong> Pastikan isian pada kolom <b>Assessment (A)</b> mencerminkan skor kriteria luaran yang Anda pilih di atas.
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-success btn-lg shadow-sm fw-bold">
+                                <i class="bi bi-check-circle-fill me-2"></i> SIMPAN EVALUASI
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Prevent double submission
+        const form = document.getElementById('formEvaluasi');
+        form.addEventListener('submit', function(e) {
+            const btn = this.querySelector('button[type="submit"]');
+            if (btn.classList.contains('disabled')) {
+                e.preventDefault();
+                return;
+            }
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Menyimpan...';
+            btn.classList.add('disabled');
+        });
+        
+        // Dynamic styling for dropdowns
+        const selects = document.querySelectorAll('select[name^="hasil_"]');
+        selects.forEach(select => {
+            select.addEventListener('change', function() {
+                this.classList.remove('border-danger', 'border-warning', 'border-success', 'border-primary', 'text-danger', 'text-success');
+                const val = this.value;
+                if(val === "1" || val === "2") {
+                    this.classList.add('border-danger', 'text-danger', 'fw-bold');
+                } else if(val === "3") {
+                    this.classList.add('border-warning', 'fw-bold');
+                } else if(val === "4" || val === "5") {
+                    this.classList.add('border-success', 'text-success', 'fw-bold');
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}

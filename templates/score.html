@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+
+{% block title %}Logic Scoring Management{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 bg-white p-4 rounded shadow-sm border-start border-5 border-primary">
+        <div>
+            <h4 class="fw-bold mb-1">Logic Scoring Management</h4>
+            <p class="text-muted mb-0">Konfigurasi Dokumen: <strong class="text-primary">{{ header_name }}</strong></p>
+        </div>
+        <div>
+            <a href="{{ url_for('asesmen_db.form_builder', db1_code=asm_db1_code) }}" class="btn btn-outline-secondary me-2">
+                <i class="bi bi-arrow-left"></i> Kembali ke Form Builder
+            </a>
+            <button class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#logicModal" onclick="prepareAdd()">
+                <i class="bi bi-plus-lg me-2"></i> Tambah Rule Baru
+            </button>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm">
+                    <i class="bi bi-info-circle-fill me-2"></i> {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="card-header bg-light py-3 px-4">
+            <h6 class="mb-0 fw-bold text-muted"><i class="bi bi-list-check me-2"></i>Daftar Aturan Penilaian</h6>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light text-secondary">
+                        <tr>
+                            <th class="ps-4" style="width: 15%;">Range Skor</th>
+                            <th style="width: 20%;">Label Hasil</th>
+                            <th style="width: 25%;">Target Field (ID)</th>
+                            <th style="width: 25%;">Sumber Data (Source IDs)</th>
+                            <th class="text-end pe-4" style="width: 15%;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in logics %}
+                        <tr>
+                            <td class="ps-4">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-light text-dark border px-3 py-2">{{ item.min_val }}</span>
+                                    <i class="bi bi-arrow-right text-muted small"></i>
+                                    <span class="badge bg-light text-dark border px-3 py-2">{{ item.max_val }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge rounded-pill px-3 py-2" 
+                                      style="background-color: {{ item.result_color }}; color: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+                                    {{ item.result_label }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="small">
+                                    <span class="text-muted">Total:</span> <code class="text-dark fw-bold">{{ item.target_total_field or '-' }}</code>
+                                </div>
+                                <div class="small mt-1">
+                                    <span class="text-muted">Label:</span> <code class="text-dark fw-bold">{{ item.target_cat_field or '-' }}</code>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="text-truncate" style="max-width: 250px;" title="{{ item.source_fields }}">
+                                    <code class="text-primary small">{{ item.source_fields }}</code>
+                                </div>
+                            </td>
+                            <td class="text-end pe-4">
+                                <button class="btn btn-sm btn-light text-warning border" 
+                                        onclick='prepareEdit({{ item.to_dict()|tojson|safe }})' title="Edit">
+                                    <i class="bi bi-pencil-square"></i>
+                                </button>
+                                <form action="{{ url_for('score.delete_logic', logic_id=item.logic_id) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin hapus rule ini?')">
+                                    <button class="btn btn-sm btn-light text-danger border ms-1" title="Hapus">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center py-5">
+                                <img src="https://cdn-icons-png.flaticon.com/512/7486/7486744.png" width="60" class="opacity-25 mb-3">
+                                <p class="text-muted mb-0">Belum ada logika scoring yang dibuat.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="logicModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header bg-primary text-white px-4">
+                <h5 class="modal-title fw-bold" id="modalTitle">Tambah Rule Scoring</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="logicForm" method="POST" onsubmit="return validateForm()">
+                <div class="modal-body p-4">
+                    <input type="hidden" name="asm_db1_code" value="{{ asm_db1_code }}">
+                    <input type="hidden" name="logic_id" id="logic_id">
+
+                    <div class="card bg-light border-0 mb-4">
+                        <div class="card-body">
+                            <h6 class="fw-bold text-primary mb-3 small border-bottom pb-2">1. TARGET FIELD (OUTPUT)</h6>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold text-muted">ID FIELD TOTAL SKOR</label>
+                                    <input type="text" name="target_total_field" id="target_total_field" 
+                                           class="form-control" placeholder="Contoh: q_MORSE_TOTAL" required>
+                                    <div class="form-text x-small">ID Input tempat menampilkan angka total.</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold text-muted">ID FIELD LABEL KATEGORI</label>
+                                    <input type="text" name="target_cat_field" id="target_cat_field" 
+                                           class="form-control" placeholder="Contoh: q_MORSE_CAT">
+                                    <div class="form-text x-small">ID Input tempat menampilkan teks hasil (Risiko Tinggi dll).</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold text-muted">2. SOURCE FIELDS (INPUT PENJUMLAHAN)</label>
+                        <textarea name="source_fields" id="source_fields" class="form-control font-monospace" rows="2" 
+                                  placeholder="Contoh: morse_01,morse_02,morse_03" onblur="cleanSourceFields()"></textarea>
+                        <div class="form-text text-warning small">
+                            <i class="bi bi-exclamation-circle"></i> Masukkan <strong>ID Pertanyaan (asm_db3_code)</strong> yang nilainya akan dijumlahkan. Pisahkan dengan tanda koma (,) tanpa spasi.
+                        </div>
+                    </div>
+
+                    <div class="card border-0 border-start border-4 border-warning shadow-sm">
+                        <div class="card-body">
+                            <h6 class="fw-bold text-dark mb-3 small">3. ATURAN RANGE & HASIL</h6>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <div class="input-group">
+                                        <span class="input-group-text">Min</span>
+                                        <input type="number" name="min_val" id="min_val" class="form-control" placeholder="0" required>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="input-group">
+                                        <span class="input-group-text">Max</span>
+                                        <input type="number" name="max_val" id="max_val" class="form-control" placeholder="100" required>
+                                    </div>
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label small fw-bold text-muted">LABEL HASIL</label>
+                                    <input type="text" name="result_label" id="result_label" class="form-control fw-bold" placeholder="Contoh: Risiko Tinggi">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold text-muted">WARNA LABEL</label>
+                                    <input type="color" name="result_color" id="result_color" class="form-control form-control-color w-100" value="#0d6efd" title="Pilih warna badge">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light px-4 py-3">
+                    <button type="button" class="btn btn-link text-muted text-decoration-none" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary px-4 fw-bold shadow-sm">Simpan Konfigurasi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Bersihkan form saat mau tambah baru
+    function prepareAdd() {
+        document.getElementById('modalTitle').innerText = 'Tambah Rule Baru';
+        document.getElementById('logicForm').action = "{{ url_for('score.add_logic') }}";
+        document.getElementById('logicForm').reset();
+        
+        // Reset Hidden ID
+        document.getElementById('logic_id').value = '';
+        document.querySelector('[name="asm_db1_code"]').value = "{{ asm_db1_code }}";
+        document.getElementById('result_color').value = "#0d6efd"; // Default Blue
+    }
+
+    // Isi form saat mau edit
+    function prepareEdit(data) {
+        const modal = new bootstrap.Modal(document.getElementById('logicModal'));
+        document.getElementById('modalTitle').innerText = 'Edit Rule';
+        document.getElementById('logicForm').action = "{{ url_for('score.update_logic') }}";
+        
+        document.getElementById('logic_id').value = data.logic_id;
+        document.getElementById('target_total_field').value = data.target_total_field;
+        document.getElementById('target_cat_field').value = data.target_cat_field;
+        document.getElementById('source_fields').value = data.source_fields;
+        document.getElementById('min_val').value = data.min_val;
+        document.getElementById('max_val').value = data.max_val;
+        document.getElementById('result_label').value = data.result_label;
+        document.getElementById('result_color').value = data.result_color;
+        
+        modal.show();
+    }
+
+    // Helper: Hapus spasi dari input Source Fields agar tidak error di JS Scoring
+    function cleanSourceFields() {
+        const el = document.getElementById('source_fields');
+        if(el) {
+            // Ganti spasi dengan kosong, ganti koma ganda dengan satu koma
+            el.value = el.value.replace(/\s+/g, '').replace(/,+/g, ',');
+        }
+    }
+
+    // Validasi Client Side
+    function validateForm() {
+        const min = parseInt(document.getElementById('min_val').value);
+        const max = parseInt(document.getElementById('max_val').value);
+
+        if (min > max) {
+            alert("Nilai MIN tidak boleh lebih besar dari MAX!");
+            return false;
+        }
+        
+        cleanSourceFields(); // Pastikan bersih sebelum submit
+        return true;
+    }
+</script>
+{% endblock %}

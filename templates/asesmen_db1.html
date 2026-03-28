@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-info-circle-fill me-2"></i> {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-800 text-primary-blue mb-0"><i class="bi bi-folder-fill me-2"></i>Master Dokumen Asesmen</h4>
+            <small class="text-muted">Kelola metadata dokumen, tipe layanan, dan hak akses pengisian.</small>
+        </div>
+        <button class="btn btn-primary d-flex align-items-center gap-2 shadow-sm rounded-3 px-4" 
+                data-bs-toggle="modal" data-bs-target="#addDb1Modal">
+            <i class="bi bi-plus-lg"></i> Dokumen Baru
+        </button>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light border-bottom">
+                    <tr>
+                        <th class="py-3 ps-4 fw-bold text-muted small" style="width: 180px;">AKSI</th>
+                        <th class="py-3 fw-bold text-muted small" style="width: 100px;">KODE</th>
+                        <th class="py-3 fw-bold text-muted small">NAMA DOKUMEN</th>
+                        <th class="py-3 fw-bold text-muted small" style="width: 200px;">TIPE LAYANAN</th>
+                        <th class="py-3 fw-bold text-muted small" style="width: 150px;">AKSES</th>
+                        <th class="py-3 fw-bold text-muted small text-center" style="width: 120px;">SCORING</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in db1 %}
+                    <tr>
+                        <td class="ps-4">
+                            <div class="d-flex gap-1">
+                                <a href="{{ url_for('asesmen_db.form_builder', db1_code=item.asm_db1_code) }}" 
+                                   class="btn btn-sm btn-light text-primary border rounded-3 fw-bold" title="Design Form">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+
+                                <button class="btn btn-sm btn-light text-warning border rounded-3 fw-bold"
+                                        data-bs-toggle="modal" 
+                                        data-bs-target="#editDb1Modal"
+                                        data-code="{{ item.asm_db1_code }}"
+                                        data-name="{{ item.asm_db1_name }}"
+                                        data-scoring="{{ '1' if item.has_scoring else '0' }}"
+                                        data-access="{{ item.access_group or '' }}"
+                                        data-tipe="{{ item.tipe_layanan or '' }}"
+                                        onclick="isiFormEdit(this)" title="Edit Metadata">
+                                    <i class="bi bi-gear-fill"></i>
+                                </button>
+
+                                <form action="{{ url_for('asesmen_db.delete_db1', code=item.asm_db1_code) }}" method="POST" onsubmit="return confirm('Hapus dokumen ini? Data scoring terkait akan ikut terhapus.');">
+                                    <button type="submit" class="btn btn-sm btn-light text-danger border rounded-3 fw-bold" title="Hapus">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary bg-opacity-10 text-dark border font-monospace">{{ item.asm_db1_code }}</span>
+                        </td>
+                        <td class="fw-bold text-dark">{{ item.asm_db1_name }}</td>
+                        <td>
+                            {% if item.tipe_layanan %}
+                                {% set types = item.tipe_layanan.split(',') %}
+                                <div class="d-flex gap-1 flex-wrap">
+                                    {% for t in types %}
+                                        {% if t == 'I' %}<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Rawat Inap</span>{% endif %}
+                                        {% if t == 'O' %}<span class="badge bg-success-subtle text-success border border-success-subtle">Poli</span>{% endif %}
+                                        {% if t == 'E' %}<span class="badge bg-danger-subtle text-danger border border-danger-subtle">IGD</span>{% endif %}
+                                        {% if t == 'OT' %}<span class="badge bg-warning-subtle text-dark border border-warning-subtle">Bedah</span>{% endif %}
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <span class="text-muted small">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <small class="text-muted fw-bold">{{ item.access_group or 'Semua' }}</small>
+                        </td>
+                        <td class="text-center">
+                            {% if item.has_scoring == 1 %}
+                                <i class="bi bi-check-circle-fill text-success" title="Aktif"></i>
+                            {% else %}
+                                <i class="bi bi-dash-circle text-muted" title="Non-Aktif"></i>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6" class="text-center py-5 text-muted">Belum ada dokumen. Klik "Dokumen Baru" untuk menambah.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addDb1Modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-0 pt-4 px-4">
+                <h5 class="modal-title fw-bold">Buat Dokumen Baru</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('asesmen_db.add_db1') }}" method="POST">
+                <div class="modal-body px-4 pb-4">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="small fw-bold text-muted mb-1">KODE UNIK</label>
+                            <input type="text" name="code" class="form-control" placeholder="Ex: A01" required>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="small fw-bold text-muted mb-1">NAMA DOKUMEN</label>
+                            <input type="text" name="name" class="form-control" placeholder="Contoh: Asesmen Awal Medis" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">HAK AKSES PENGISI (GROUP)</label>
+                        <input type="text" name="access_group" class="form-control" placeholder="Contoh: Perawat, Dokter, Bidan (Kosongkan jika umum)">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-2 d-block">TIPE LAYANAN (UNIT)</label>
+                        <div class="p-3 bg-light rounded border d-flex gap-3 flex-wrap">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="I" id="add_I">
+                                <label class="form-check-label small fw-bold" for="add_I">Rawat Inap (I)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="O" id="add_O">
+                                <label class="form-check-label small fw-bold" for="add_O">Rawat Jalan (O)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="E" id="add_E">
+                                <label class="form-check-label small fw-bold" for="add_E">IGD (E)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="OT" id="add_OT">
+                                <label class="form-check-label small fw-bold" for="add_OT">Bedah (OT)</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-check form-switch p-3 bg-warning bg-opacity-10 rounded border border-warning-subtle">
+                        <input class="form-check-input" type="checkbox" name="has_scoring" value="1" id="addScoreCheck">
+                        <label class="form-check-label fw-bold text-dark" for="addScoreCheck">Aktifkan Auto-Scoring</label>
+                        <small class="text-muted d-block mt-1" style="line-height: 1.2;">Centang jika dokumen ini memiliki logika penjumlahan skor otomatis.</small>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary px-4 rounded-3">Simpan Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editDb1Modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-0 pt-4 px-4 bg-light">
+                <h5 class="modal-title fw-bold text-dark">Edit Metadata Dokumen</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('asesmen_db.edit_db1') }}" method="POST">
+                <input type="hidden" name="original_code" id="edit_original_code">
+
+                <div class="modal-body px-4 pb-4">
+                    <div class="alert alert-info py-2 small mb-3">
+                        <i class="bi bi-info-circle me-1"></i> Kode dokumen tidak dapat diubah untuk menjaga integritas data.
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="small fw-bold text-muted mb-1">KODE</label>
+                            <input type="text" id="edit_code" class="form-control bg-secondary bg-opacity-10 fw-bold" readonly>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="small fw-bold text-muted mb-1">NAMA DOKUMEN</label>
+                            <input type="text" name="name" id="edit_name" class="form-control" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-1">HAK AKSES PENGISI</label>
+                        <input type="text" name="access_group" id="edit_access_group" class="form-control">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="small fw-bold text-muted mb-2 d-block">TIPE LAYANAN (UNIT)</label>
+                        <div class="p-3 bg-light rounded border d-flex gap-3 flex-wrap">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="I" id="edit_chk_I">
+                                <label class="form-check-label small fw-bold" for="edit_chk_I">Rawat Inap</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="O" id="edit_chk_O">
+                                <label class="form-check-label small fw-bold" for="edit_chk_O">Rawat Jalan</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="E" id="edit_chk_E">
+                                <label class="form-check-label small fw-bold" for="edit_chk_E">IGD</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="tipe_layanan" value="OT" id="edit_chk_OT">
+                                <label class="form-check-label small fw-bold" for="edit_chk_OT">Bedah</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-check form-switch p-3 bg-light rounded border">
+                        <input class="form-check-input" type="checkbox" name="has_scoring" value="1" id="edit_has_scoring">
+                        <label class="form-check-label fw-bold" for="edit_has_scoring">Aktifkan Auto-Scoring</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 bg-light">
+                    <button type="button" class="btn btn-link text-muted text-decoration-none" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary px-4 rounded-3 fw-bold">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function isiFormEdit(btn) {
+        // 1. Ambil Data dari Atribut Tombol
+        const code = btn.getAttribute('data-code');
+        const name = btn.getAttribute('data-name');
+        const scoring = btn.getAttribute('data-scoring');
+        const access = btn.getAttribute('data-access');
+        const tipe = btn.getAttribute('data-tipe'); // String "I,OT"
+        
+        // 2. Isi Input Text Standard
+        document.getElementById('edit_original_code').value = code;
+        document.getElementById('edit_code').value = code;
+        document.getElementById('edit_name').value = name;
+        document.getElementById('edit_access_group').value = access;
+
+        // 3. Handle Switch Scoring
+        const checkEl = document.getElementById('edit_has_scoring');
+        checkEl.checked = (scoring == '1' || scoring == 'True' || scoring === true);
+
+        // 4. Handle Checkbox Tipe Layanan (Reset dulu, lalu centang sesuai data)
+        document.getElementById('edit_chk_I').checked = false;
+        document.getElementById('edit_chk_O').checked = false;
+        document.getElementById('edit_chk_E').checked = false;
+        document.getElementById('edit_chk_OT').checked = false;
+
+        if (tipe) {
+            const types = tipe.split(','); // Pecah string berdasarkan koma
+            if (types.includes('I')) document.getElementById('edit_chk_I').checked = true;
+            if (types.includes('O')) document.getElementById('edit_chk_O').checked = true;
+            if (types.includes('E')) document.getElementById('edit_chk_E').checked = true;
+            if (types.includes('OT')) document.getElementById('edit_chk_OT').checked = true;
+        }
+    }
+</script>
+
+{% endblock %}

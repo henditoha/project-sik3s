@@ -1,0 +1,124 @@
+{% extends 'base_emr.html' %}
+{% block title %}Implementasi Keperawatan{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    {# Link Kembali #}
+    <a href="{{ url_for('careplan.index', visit_no=pasien.visit_no, tipe=request.args.get('tipe')) }}" class="text-decoration-none text-muted">
+        <i class="bi bi-arrow-left me-1"></i> Kembali ke Riwayat
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body bg-light">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="fw-bold text-primary mb-1">Implementasi Keperawatan</h5>
+                        <div class="text-muted small">
+                            Diagnosa: <strong>{{ ncp.nama_diagnosa }}</strong> ({{ ncp.kd_sdki }})
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <h6 class="mb-0">{{ pasien.nama }}</h6>
+                        <small class="text-muted">{{ pasien.pv_prn }} | {{ pasien.visit_no }}</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <form action="{{ url_for('careplan.save_implementasi') }}" method="POST">
+            <input type="hidden" name="ncp_id" value="{{ ncp.id }}">
+            <input type="hidden" name="visit_no" value="{{ pasien.visit_no }}">
+            <input type="hidden" name="tipe" value="{{ request.args.get('tipe') }}">
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <span class="fw-bold"><i class="bi bi-check2-square me-2"></i>Daftar Rencana Aktivitas (SAKI)</span>
+                    
+                    <div class="input-group input-group-sm" style="width: 250px;">
+                        <span class="input-group-text bg-white">Waktu Tindakan</span>
+                        <input type="datetime-local" name="tgl_implementasi" class="form-control" 
+                               value="{{ now.strftime('%Y-%m-%dT%H:%M') if now else '' }}">
+                    </div>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="bg-light text-secondary small text-uppercase">
+                            <tr>
+                                <th width="5%" class="text-center">
+                                    <input type="checkbox" class="form-check-input" id="checkAll">
+                                </th>
+                                <th>Nama Aktivitas</th>
+                                <th width="15%">Waktu</th>
+                                <th width="10%" class="text-center">Status</th>
+                                <th width="10%" class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in list_aktivitas %}
+                            <tr class="{{ 'bg-success bg-opacity-10' if item.status == 'final' else '' }}">
+                                <td class="text-center">
+                                    {% if item.status == 'draft' %}
+                                        <input type="checkbox" name="id_saki_dikerjakan[]" value="{{ item.id_saki }}" class="form-check-input check-item">
+                                    {% else %}
+                                        <i class="bi bi-check-circle-fill text-success"></i>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="{{ 'fw-bold text-dark' if item.status == 'final' else '' }}">
+                                        {{ item.nama_aktivitas }}
+                                    </span>
+                                </td>
+                                <td class="small text-muted">
+                                    {{ item.tgl_aktivitas.strftime('%d/%m %H:%M') if item.tgl_aktivitas else '-' }}
+                                </td>
+                                <td class="text-center">
+                                    {% if item.status == 'final' %}
+                                        <span class="badge bg-success">Sudah</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary opacity-50">Belum</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    {% if item.status == 'final' %}
+                                        <a href="{{ url_for('careplan.batal_implementasi', id_saki=item.id_saki, tipe=request.args.get('tipe')) }}" 
+                                           class="btn btn-xs btn-outline-danger" 
+                                           onclick="return confirm('Batalkan implementasi ini? Status akan kembali menjadi Draft.')"
+                                           title="Batalkan">
+                                            <i class="bi bi-x-lg"></i>
+                                        </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">Tidak ada aktivitas saki ditemukan.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="card-footer bg-white py-3">
+                    <button type="submit" class="btn btn-primary fw-bold shadow-sm">
+                        <i class="bi bi-save me-2"></i> Simpan Implementasi Terpilih
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Fitur Check All
+    document.getElementById('checkAll').addEventListener('change', function() {
+        const checkboxes = document.querySelectorAll('.check-item');
+        checkboxes.forEach(cb => cb.checked = this.checked);
+    });
+</script>
+{% endblock %}
