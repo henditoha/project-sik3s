@@ -64,7 +64,7 @@ def login():
                 return render_template('login.html', machine_id=machine_id)
 
             # Reset percobaan login jika sukses
-            user.login_attempts = 0
+            user.failed_login_attempts = 0
             user.lockout_until = None
             
             # Catat Audit Log (Success)
@@ -87,16 +87,16 @@ def login():
         # 3. LOGIKA GAGAL LOGIN
         else:
             if user:
-                user.login_attempts += 1
+                user.failed_login_attempts += 1
                 # Kunci akun jika salah 5 kali (Configurable)
                 max_attempts = int(current_app.config.get('MAX_LOGIN_ATTEMPTS', 5))
                 
-                if user.login_attempts >= max_attempts:
+                if user.failed_login_attempts >= max_attempts:
                     user.lockout_until = datetime.now() + timedelta(minutes=15)
                     current_app.logger.critical(f"AKUN TERKUNCI: {username} mencapai limit percobaan dari IP {ip_addr}")
                     flash('Terlalu banyak percobaan gagal. Akun dikunci 15 menit.', 'danger')
                 else:
-                    flash(f'Username atau Password salah! (Sisa percobaan: {max_attempts - user.login_attempts})', 'warning')
+                    flash(f'Username atau Password salah! (Sisa percobaan: {max_attempts - user.failed_login_attempts})', 'warning')
                 
                 # Catat Audit Log (Failed)
                 log = LoginLog(username=username, ip_address=ip_addr, status='Failed', user_agent=user_agent[:255])

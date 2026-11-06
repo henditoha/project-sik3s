@@ -202,6 +202,9 @@ class LoginLog(db.Model):
     status = db.Column(db.String(20))     
     machine_id = db.Column(db.String(100)) 
 
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
 class Menu(db.Model):
     __tablename__ = 'menu'
     kd_menu = db.Column(db.String(12), primary_key=True)
